@@ -13,11 +13,25 @@ class BackupRestorePanel extends StatelessWidget {
     required this.controller,
     required this.pickBackupTarget,
     required this.pickBackupPackage,
+    this.openRestoredLibrary,
+    this.libraryPath,
+    this.defaultLibraryPath,
   });
 
   final LibraryCareController controller;
   final TicketPicker pickBackupTarget;
   final TicketPicker pickBackupPackage;
+
+  /// 打开恢复出来的那个资料库。为空表示当前环境不支持切换（演示模式）。
+  /// 切库。[libraryPath] 为空表示回到默认资料库。
+  final Future<void> Function(String? libraryPath)? openRestoredLibrary;
+
+  /// 当前打开的是哪个库；[defaultLibraryPath] 是默认库。
+  ///
+  /// 两者不同就说明用户在用恢复出来的库，界面必须给一条**长期可用**的回头路——
+  /// 不能只在「刚恢复完」那一次显示。
+  final String? libraryPath;
+  final String? defaultLibraryPath;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -28,7 +42,14 @@ class BackupRestorePanel extends StatelessWidget {
         const _PanelTitle(title: '备份与恢复', subtitle: '备份能恢复，导出只能看。'),
         const SizedBox(height: 18),
         _CapabilityNotice(controller: controller),
-        const SizedBox(height: 18),
+        if (libraryPath != null && defaultLibraryPath != null) ...[
+          _LibraryBlock(
+            libraryPath: libraryPath!,
+            defaultLibraryPath: defaultLibraryPath!,
+            openRestoredLibrary: openRestoredLibrary,
+          ),
+          const SizedBox(height: 18),
+        ],
         SketchFrame(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -116,7 +137,10 @@ class BackupRestorePanel extends StatelessWidget {
         ),
         if (controller.message != null || controller.activeJobId != null) ...[
           const SizedBox(height: 18),
-          _JobStatus(controller: controller),
+          _JobStatus(
+            controller: controller,
+            openRestoredLibrary: openRestoredLibrary,
+          ),
         ],
       ],
     ),
@@ -145,9 +169,25 @@ class BackupRestorePanel extends StatelessWidget {
 }
 
 class StorageTrashPanel extends StatelessWidget {
-  const StorageTrashPanel({super.key, required this.controller});
+  const StorageTrashPanel({
+    super.key,
+    required this.controller,
+    this.onRestored,
+  });
 
   final LibraryCareController controller;
+
+  /// 恢复成功后的回调：时间线（片段）要重新读一遍。
+  ///
+  /// 不刷新的话，用户从回收站恢复了一条记录，回到「片段」却看不到它——`visible`
+  /// 过滤读的是**缓存里的状态**，那条还是 trashed。要重启才出现，看起来像恢复失败。
+  final Future<void> Function()? onRestored;
+
+  Future<void> _restore(BuildContext context, Capture capture) async {
+    await controller.restoreCapture(capture);
+    if (!context.mounted) return;
+    await onRestored?.call();
+  }
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -231,7 +271,7 @@ class StorageTrashPanel extends StatelessWidget {
                     capture: capture,
                     canRestore: controller.canRestoreTrash,
                     canPurge: controller.canPreviewPurge && controller.canPurge,
-                    onRestore: () => controller.restoreCapture(capture),
+                    onRestore: () => _restore(context, capture),
                     onPurge: () => _previewAndConfirmPurge(context, capture),
                   ),
             ],
@@ -353,8 +393,10 @@ class _CapabilityNotice extends StatelessWidget {
 }
 
 class _JobStatus extends StatelessWidget {
-  const _JobStatus({required this.controller});
+  const _JobStatus({required this.controller, this.openRestoredLibrary});
   final LibraryCareController controller;
+  /// 切库。[libraryPath] 为空表示回到默认资料库。
+  final Future<void> Function(String? libraryPath)? openRestoredLibrary;
 
   @override
   Widget build(BuildContext context) {
@@ -368,6 +410,27 @@ class _JobStatus extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(controller.message ?? '任务已提交。'),
+          // 恢复出来的库不会自动打开：应用启动仍然打开原来那个。给一个明确的
+          // 入口，否则用户恢复完、重开应用，看到的还是旧库。
+          if (controller.restoredLibraryPath != null &&
+              openRestoredLibrary != null) ...[
+            const SizedBox(height: 10),
+            const Text(
+              '新库是独立的一份，当前资料库不会被覆盖。打开之后，应用下次启动会'
+              '直接进这个新库；想回到原来的库，用下面的「回到默认资料库」。',
+              style: TextStyle(color: SketchColors.muted, fontSize: 12),
+            ),
+            const SizedBox(height: 10),
+            SketchAction(
+              key: const ValueKey('open-restored-library'),
+              label: '打开恢复后的资料库',
+              icon: Icons.folder_open,
+              filled: true,
+              onPressed: () => openRestoredLibrary!(
+                controller.restoredLibraryPath!,
+              ),
+            ),
+          ],
           if (controller.activeJobId != null) ...[
             const SizedBox(height: 5),
             Text(
@@ -544,4 +607,67 @@ String _bytes(int value) {
     return '${(value / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
   return '${(value / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
+}
+
+/// 当前打开的是哪个资料库，以及「回到默认资料库」的入口。
+///
+/// 这一段**不依赖恢复任务的结果**：用户切到恢复库、关掉应用、第二天再打开，
+/// 这里照样显示「你在用另一个库」和回去的按钮。以前只有「刚恢复完」才显示，
+/// 切库重建界面之后那个临时字段就没了，用户被卡在新库里。
+class _LibraryBlock extends StatelessWidget {
+  const _LibraryBlock({
+    required this.libraryPath,
+    required this.defaultLibraryPath,
+    this.openRestoredLibrary,
+  });
+
+  final String libraryPath;
+  final String defaultLibraryPath;
+  final Future<void> Function(String? libraryPath)? openRestoredLibrary;
+
+  bool get _isDefault => libraryPath == defaultLibraryPath;
+
+  @override
+  Widget build(BuildContext context) => SketchFrame(
+    fill: SketchColors.soft,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.folder_outlined, size: 18, color: SketchColors.ink),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                _isDefault ? '正在用默认资料库' : '正在用另一个资料库',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        SelectableText(
+          libraryPath,
+          style: const TextStyle(color: SketchColors.muted, fontSize: 12),
+        ),
+        if (!_isDefault) ...[
+          const SizedBox(height: 6),
+          const Text(
+            '默认资料库还在原处，没有被覆盖。想回去随时可以切，切之前当前草稿会先存好。',
+            style: TextStyle(color: SketchColors.muted, fontSize: 12),
+          ),
+          const SizedBox(height: 10),
+          SketchAction(
+            key: const ValueKey('open-default-library'),
+            label: '回到默认资料库',
+            icon: Icons.home_outlined,
+            compact: true,
+            onPressed: openRestoredLibrary == null
+                ? null
+                : () => openRestoredLibrary!(null),
+          ),
+        ],
+      ],
+    ),
+  );
 }

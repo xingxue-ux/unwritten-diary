@@ -19,12 +19,17 @@ import 'index_settings_panel.dart';
 import 'library_care_controller.dart';
 import 'library_care_panel.dart';
 import 'readable_export_controller.dart';
+import 'plugins_panel.dart';
+import 'recording/recording_controller.dart';
+import 'recording/recording_engine.dart';
+import 'recording/recording_panel.dart';
 import 'readable_export_panel.dart';
 import 'search_controller.dart';
 import 'schedule_settings_controller.dart';
 import 'revision_controller.dart';
 import 'revision_diff.dart';
 import 'sketch_ui.dart';
+import 'source_original.dart';
 import 'style_settings_controller.dart';
 import 'style_settings_panel.dart';
 import 'tasks_panel.dart';
@@ -39,12 +44,26 @@ class ExperienceShell extends StatefulWidget {
     required this.demoMode,
     this.snapshot,
     this.supportsHybridUpgrade = false,
+    this.onSwitchLibrary,
+    this.libraryPath,
+    this.defaultLibraryPath,
   });
 
   final DiaryApi api;
   final bool demoMode;
   final CoreSnapshot? snapshot;
   final bool supportsHybridUpgrade;
+
+  /// 切到另一个资料库（恢复备份之后用）。为空表示当前环境不支持切换
+  /// （演示模式、测试注入的 api）。
+  final Future<void> Function(String? libraryPath)? onSwitchLibrary;
+
+  /// 当前打开的是哪个库，以及默认库在哪。
+  ///
+  /// 界面靠这两个值判断「要不要显示『回到默认资料库』」——**不能**依赖「刚恢复完」
+  /// 这个临时状态：切库会重建整棵树，重启更是什么都不剩，用户就再也回不去了。
+  final String? libraryPath;
+  final String? defaultLibraryPath;
 
   @override
   State<ExperienceShell> createState() => _ExperienceShellState();
@@ -91,11 +110,31 @@ class _ExperienceShellState extends State<ExperienceShell>
   String _searchKind = '全部';
   String _activeQuery = '';
   SearchHit? _selectedSearchHit;
+
+  /// 从搜索结果打开的那条记录（可能不在最近 20 条缓存里，所以单独存一份）。
+  Capture? _detailCapture;
+
+  /// 当前打开的来源是什么类型、要定位到哪。搜索命中带来精确位置（音频时间点），
+  /// 从记录详情进来时两者都为空——那时只提供「打开原件」。
+  SourceKind? _revisionSourceKind;
+  SourceLocator? _revisionLocator;
   String _revisionView = '正文';
+
+  /// 片段页的查看方式：列表（卡片）或表格。
+  String _snippetView = '列表';
   bool _editingRevision = false;
   String _candidateDraft = _candidateBody;
-  bool _pluginEnabled = false;
-  String _recordingDemoState = 'idle';
+  /// 录音控制器：**由外壳持有**，不是面板持有。
+  ///
+  /// 录音时用户可能切到别的页面看一眼再回来；控制器跟着面板一起销毁的话，
+  /// 那一趟就会把正在录的会话丢成「没来得及收尾」。
+  RecordingController? _recording;
+  String? _recordingCaptureId;
+
+  /// 运行环境上报（契约 `core.setRuntimeState`）。核心拿它调整调度：
+  /// 录音中、电量或内存告急时，到期任务里的重活这一轮不领。
+  bool _foreground = true;
+  bool _recordingActive = false;
   final List<String> _attachments = [];
 
   static const _demoBody =
@@ -152,6 +191,8 @@ class _ExperienceShellState extends State<ExperienceShell>
       unawaited(_indexSettings.load());
     }
     _search.addListener(_onSearchValueChanged);
+    // 启动就报一次：核心默认是「前台、无压力」，平台层不报的话它永远不知道真实情况。
+    unawaited(Future<void>.microtask(_reportRuntimeState));
     unawaited(
       _capture.initialize(opened: true).then((_) {
         if (mounted && _editor.text.isEmpty && _capture.text.isNotEmpty) {
@@ -206,6 +247,7 @@ class _ExperienceShellState extends State<ExperienceShell>
     _styleSettings.dispose();
     _scheduleSettings.dispose();
     _readableExport.dispose();
+    _recording?.dispose();
     _editor.dispose();
     _search.removeListener(_onSearchValueChanged);
     _search.dispose();
@@ -217,8 +259,35 @@ class _ExperienceShellState extends State<ExperienceShell>
     super.dispose();
   }
 
+  /// 把当前运行环境报给核心。失败不打扰用户：它只影响调度，不影响正确性。
+  void _reportRuntimeState() {
+    if (widget.demoMode) return;
+    unawaited(
+      widget.api
+          .setRuntimeState(
+            RuntimeState(
+              foreground: _foreground,
+              recordingActive: _recordingActive,
+            ),
+          )
+          .catchError((Object _) {}),
+    );
+  }
+
+  void _onRecordingChanged() {
+    final active = _recording?.isActive ?? false;
+    if (active == _recordingActive) return;
+    _recordingActive = active;
+    _reportRuntimeState();
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final foreground = state == AppLifecycleState.resumed;
+    if (foreground != _foreground) {
+      _foreground = foreground;
+      _reportRuntimeState();
+    }
     if (state == AppLifecycleState.resumed && !widget.demoMode) {
       unawaited(_indexSettings.load());
     }
@@ -426,6 +495,8 @@ class _ExperienceShellState extends State<ExperienceShell>
     if (!widget.demoMode &&
         capture?.state == CaptureState.committed &&
         capture!.orderedSourceIds.isNotEmpty) {
+      _revisionSourceKind = null;
+      _revisionLocator = null;
       unawaited(
         _revisions.open(
           sourceId: capture.orderedSourceIds.first,
@@ -443,10 +514,18 @@ class _ExperienceShellState extends State<ExperienceShell>
     });
   }
 
-  void _back() => setState(() {
-    _panel = null;
-    _detail = null;
-  });
+  void _back() {
+    final leaving = _panel;
+    setState(() {
+      _panel = null;
+      _detail = null;
+    });
+    // 从录音页回来：材料列表要重新读，否则刚录好的音频不在「这一条」里，
+    // 用户会以为没存上。
+    if (leaving == 'recording' && !widget.demoMode) {
+      unawaited(_capture.refresh());
+    }
+  }
 
   Future<void> _confirmTrash(Capture capture) async {
     final confirmed = await showDialog<bool>(
@@ -823,14 +902,20 @@ class _ExperienceShellState extends State<ExperienceShell>
                     hit.snippet ?? '这项材料暂无可展示的文字摘录。',
                     () {
                       if (hit.sourceId != null) {
+                        _revisionSourceKind = hit.sourceKind;
+                        _revisionLocator = hit.locator;
                         unawaited(_revisions.open(sourceId: hit.sourceId!));
+                        setState(() {
+                          _selectedSearchHit = hit;
+                          _revisionView = '正文';
+                          _editingRevision = false;
+                          _detail = 'search-hit';
+                        });
+                        return;
                       }
-                      setState(() {
-                        _selectedSearchHit = hit;
-                        _revisionView = '正文';
-                        _editingRevision = false;
-                        _detail = 'search-hit';
-                      });
+                      // 纯文字命中没有 sourceId：以前这里只显示**截断的摘录**，
+                      // 用户点进去读不到完整正文。现在按 captureId 把整条记录读回来。
+                      unawaited(_openCaptureFromSearch(hit));
                     },
                   ),
                   desktop,
@@ -926,8 +1011,33 @@ class _ExperienceShellState extends State<ExperienceShell>
           _coreSearch.hits.isEmpty)
         _notice('没有找到匹配内容。尚未处理的材料可能暂时无法检索。', icon: Icons.search_off),
       if (_coreSearch.snapshot?.warnings.isNotEmpty == true &&
-          _coreSearch.upgradeWarning == null)
+          _coreSearch.upgradeWarning == null) ...[
         _notice(_coreSearch.snapshot!.warnings.join(' · ')),
+        // 光说「语义索引还没建好」没用——给出**能按的下一步**。
+        if (_indexSettings.canRebuild &&
+            _indexSettings.status?.semanticIndexReady == false) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SketchAction(
+              key: const ValueKey('search-rebuild-semantic'),
+              label: _indexSettings.scheduling ? '正在安排…' : '重建语义索引',
+              icon: Icons.auto_awesome_outlined,
+              compact: true,
+              onPressed: _indexSettings.scheduling
+                  ? null
+                  : () => unawaited(_rebuildSemanticFromSearch()),
+            ),
+          ),
+          if (_indexSettings.message != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              _indexSettings.message!,
+              style: const TextStyle(color: SketchColors.muted, fontSize: 12),
+            ),
+          ],
+        ],
+      ],
       if (_coreSearch.hits.isNotEmpty)
         Text(
           '找到的片段',
@@ -952,7 +1062,23 @@ class _ExperienceShellState extends State<ExperienceShell>
       }
       return false;
     },
-    child: CustomScrollView(
+    // 网格要用 `SliverGrid`（**懒加载**：只建屏幕里看得到的那些），而 Sliver 没法
+    // 像 `_sliverContent` 那样自己居中。这里先拿到**真实视口宽度**，再算出和页头
+    // 一致的左右留白——用窗口宽度算会偏，因为页面外面还有一圈边框。
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final contentWidth = constraints.maxWidth > 1240
+            ? 1240.0
+            : constraints.maxWidth;
+        final gutter = (desktop ? 46.0 : 22.0) +
+            ((constraints.maxWidth - contentWidth) / 2).clamp(0.0, double.infinity);
+        return _timelineSlivers(desktop, gutter);
+      },
+    ),
+  );
+
+  Widget _timelineSlivers(bool desktop, double gutter) =>
+      CustomScrollView(
       key: const PageStorageKey('timeline-scroll'),
       slivers: [
         SliverToBoxAdapter(
@@ -961,26 +1087,56 @@ class _ExperienceShellState extends State<ExperienceShell>
             child: _sliverContent(_timelineHeader(desktop), desktop),
           ),
         ),
-        SliverList.builder(
-          itemCount: _capture.recent.length,
-          itemBuilder: (context, index) {
-            final capture = _capture.recent[index];
-            return _sliverContent(
-              _resultTile(
-                capture.state == CaptureState.draft ? '正在写的草稿' : '刚刚收好的记录',
-                '${widget.demoMode ? '本次会话文字' : '本地文字'} · ${capture.state == CaptureState.draft ? uiStrings.t('state.draft') : uiStrings.t('state.committed')} · ${_dateLabel(capture.occurredAt.toLocal())}',
-                capture.draftText,
-                () => _openDetail(capture.id),
+        if (_snippetView == '表格')
+          SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: gutter),
+            sliver: SliverGrid.builder(
+              key: const ValueKey('snippet-grid'),
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                // 一行放多张：卡片宽度不超过 340，高度**固定**——网格里的卡
+                // 必须一样大，否则二维排列会歪。
+                maxCrossAxisExtent: 340,
+                mainAxisExtent: 158,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
               ),
-              desktop,
-            );
-          },
-        ),
+              // **懒加载**：`SliverGrid.builder` 只建可见范围内的卡片，
+              // 几百上千条也不会一次性铺出来。
+              //
+              // 翻页中在末尾补一排**占位骨架**：用户看到的是「下面还有内容在来」，
+              // 而不是一个转圈把页面顶得跳一下。
+              itemCount:
+                  _capture.visible.length + (_capture.loadingMore ? 4 : 0),
+              itemBuilder: (context, index) => index < _capture.visible.length
+                  ? _snippetGridCard(_capture.visible[index])
+                  : _snippetSkeletonCard(),
+            ),
+          )
+        else
+          SliverList.builder(
+            itemCount:
+                _capture.visible.length + (_capture.loadingMore ? 2 : 0),
+            itemBuilder: (context, index) {
+              if (index >= _capture.visible.length) {
+                return _sliverContent(_snippetSkeletonRow(), desktop);
+              }
+              final capture = _capture.visible[index];
+              return _sliverContent(
+                _resultTile(
+                  capture.state == CaptureState.draft ? '正在写的草稿' : '刚刚收好的记录',
+                  '${widget.demoMode ? '本次会话文字' : '本地文字'} · ${capture.state == CaptureState.draft ? uiStrings.t('state.draft') : uiStrings.t('state.committed')} · ${_dateLabel(capture.occurredAt.toLocal())}',
+                  capture.draftText,
+                  () => _openDetail(capture.id),
+                  uniform: true,
+                ),
+                desktop,
+              );
+            },
+          ),
         SliverToBoxAdapter(child: _sliverContent(_timelineFooter(), desktop)),
         const SliverToBoxAdapter(child: SizedBox(height: 40)),
       ],
-    ),
-  );
+    );
 
   Widget _title(String title, String subtitle, {Widget? trailing}) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1236,9 +1392,7 @@ class _ExperienceShellState extends State<ExperienceShell>
     key: const Key('finish-capture-bigtalk'),
     label: '收好这一刻',
     filled: true,
-    onPressed: _capture.text.trim().isEmpty || _capture.finishing
-        ? null
-        : _finish,
+    onPressed: !_capture.canFinish || _capture.finishing ? null : _finish,
   );
 
   Widget _editorCard(bool desktop) => Column(
@@ -1333,6 +1487,31 @@ class _ExperienceShellState extends State<ExperienceShell>
             ],
             const Divider(color: SketchColors.ink, thickness: .8),
             const SizedBox(height: 6),
+            if (!widget.demoMode && _capture.hasSources)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.attach_file,
+                      size: 15,
+                      color: SketchColors.muted,
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        // 录音/文件挂在草稿上，这一页不重复画它们的内容；
+                        // 说清楚「在哪能看到」比画一个空壳有用。
+                        '这条记录上已经有材料（录音或文件）。收好之后可以在「片段」里看到。',
+                        style: const TextStyle(
+                          color: SketchColors.muted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             _saveStatus(),
             const SizedBox(height: 12),
             Wrap(
@@ -1353,9 +1532,7 @@ class _ExperienceShellState extends State<ExperienceShell>
                   label: '录音',
                   icon: Icons.mic_none,
                   compact: true,
-                  onPressed: widget.demoMode
-                      ? () => _openPanel('recording')
-                      : () => _toast('录音正在接入，当前只能保存文字。'),
+                  onPressed: () => unawaited(_openRecording()),
                 ),
               ],
             ),
@@ -1367,9 +1544,7 @@ class _ExperienceShellState extends State<ExperienceShell>
         key: const Key('finish-capture'),
         label: '收好这一刻',
         filled: true,
-        onPressed: _capture.text.trim().isEmpty || _capture.finishing
-            ? null
-            : _finish,
+        onPressed: !_capture.canFinish || _capture.finishing ? null : _finish,
       ),
     ],
   );
@@ -1693,6 +1868,13 @@ class _ExperienceShellState extends State<ExperienceShell>
     );
   }
 
+  /// 搜索页里直接安排一次语义索引重建，并把结果说清楚（排队 ≠ 完成）。
+  Future<void> _rebuildSemanticFromSearch() async {
+    await _indexSettings.rebuild();
+    if (!mounted) return;
+    setState(() {});
+  }
+
   void _onSearchValueChanged() {
     _searchDebounce?.cancel();
     final composing = _search.value.composing;
@@ -1708,41 +1890,68 @@ class _ExperienceShellState extends State<ExperienceShell>
     });
   }
 
+  /// 一条片段。
+  ///
+  /// [uniform] 让每一张卡**一样高**：摘要固定占两行的高度（不足两行也留白），
+  /// 标题固定一行。以前只有 `maxLines: 2`，一行摘要的卡就比两行的矮一截，
+  /// 一列看下去参差不齐。
   Widget _resultTile(
     String title,
     String eyebrow,
     String excerpt,
-    VoidCallback onTap,
-  ) => Padding(
+    VoidCallback onTap, {
+    bool uniform = false,
+  }) => Padding(
     padding: const EdgeInsets.only(bottom: 11),
-    child: InkWell(
-      onTap: onTap,
-      child: SketchFrame(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              eyebrow,
-              style: const TextStyle(color: SketchColors.muted, fontSize: 12),
-            ),
-            const SizedBox(height: 7),
-            Text(
-              title,
-              style: const TextStyle(
-                color: SketchColors.ink,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
+    // **必须撑满可用宽度**：`_sliverContent` 里的 `Center` 给的是**松约束**，
+    // 不写 `width: double.infinity` 时卡片会缩到自己内容的宽度——摘要短的那条
+    // 就比长的窄一截，一列看下去宽窄不一。
+    child: SizedBox(
+      width: double.infinity,
+      child: InkWell(
+        onTap: onTap,
+        child: SketchFrame(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                eyebrow,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: SketchColors.muted, fontSize: 12),
               ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              excerpt,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: SketchColors.text),
-            ),
-          ],
+              const SizedBox(height: 7),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: SketchColors.ink,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 5),
+              if (uniform)
+                SizedBox(
+                  height: 44,
+                  child: Text(
+                    excerpt,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: SketchColors.text),
+                  ),
+                )
+              else
+                Text(
+                  excerpt,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: SketchColors.text),
+                ),
+            ],
+          ),
         ),
       ),
     ),
@@ -1753,18 +1962,162 @@ class _ExperienceShellState extends State<ExperienceShell>
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       _title('留下的片段', '原始材料和日记分开保存。'),
-      const SizedBox(height: 23),
+      const SizedBox(height: 14),
+      Wrap(
+        spacing: 8,
+        children: [
+          for (final view in const ['列表', '表格'])
+            ChoiceChip(
+              key: ValueKey('snippet-view-$view'),
+              label: Text(view),
+              selected: _snippetView == view,
+              onSelected: (_) => setState(() => _snippetView = view),
+            ),
+        ],
+      ),
+      const SizedBox(height: 18),
       if (widget.demoMode)
         _notice('这页混合展示示例材料和本次运行新写的文字。'),
-      if (_capture.recent.isEmpty && !_capture.loading)
+      if (_capture.visible.isEmpty && !_capture.loading)
         _footnote('还没有记录。'),
     ],
+  );
+
+  /// 网格里的占位骨架：和真卡一样大，只有几块淡色条。
+  ///
+  /// 尺寸必须和 `_snippetGridCard` 一致（同一套 padding 与行高），否则骨架出现
+  /// 的那一刻整页会抖一下。
+  Widget _snippetSkeletonCard() => SketchFrame(
+    key: const ValueKey('snippet-skeleton'),
+    fill: SketchColors.soft,
+    padding: const EdgeInsets.all(14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            _skeletonBar(width: 76, height: 12),
+            const Spacer(),
+            _skeletonBar(width: 36, height: 12),
+          ],
+        ),
+        const SizedBox(height: 8),
+        _skeletonBar(width: 120, height: 16),
+        const SizedBox(height: 8),
+        _skeletonBar(width: double.infinity, height: 12),
+        const SizedBox(height: 6),
+        _skeletonBar(width: double.infinity, height: 12),
+        const SizedBox(height: 6),
+        _skeletonBar(width: 140, height: 12),
+      ],
+    ),
+  );
+
+  /// 列表里的占位骨架：和真卡一样的外框与行数。
+  Widget _snippetSkeletonRow() => Padding(
+    key: const ValueKey('snippet-skeleton'),
+    padding: const EdgeInsets.only(bottom: 11),
+    // 和真卡一样撑满：`_sliverContent` 给的是松约束。
+    child: SizedBox(
+      width: double.infinity,
+      child: SketchFrame(
+        fill: SketchColors.soft,
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _skeletonBar(width: 150, height: 12),
+            const SizedBox(height: 9),
+            _skeletonBar(width: 180, height: 17),
+            const SizedBox(height: 8),
+            _skeletonBar(width: double.infinity, height: 12),
+            const SizedBox(height: 6),
+            _skeletonBar(width: double.infinity, height: 12),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _skeletonBar({required double width, required double height}) =>
+      Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: SketchColors.line,
+          borderRadius: BorderRadius.circular(4),
+        ),
+      );
+
+  /// 网格里的一张卡：**固定尺寸**，二维铺开。
+  ///
+  /// 和列表卡的区别不是内容，是排布：列表一行一条、读起来顺；网格一行放多张，
+  /// 一屏能看到更多条，适合扫。两张卡的高度都由 `mainAxisExtent` 定死，
+  /// 不会因为摘要长短参差。
+  Widget _snippetGridCard(Capture capture) => InkWell(
+    key: ValueKey('snippet-tile-${capture.id}'),
+    onTap: () => _openDetail(capture.id),
+    child: SketchFrame(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _compactDate(capture.occurredAt.toLocal()),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: SketchColors.muted,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              Text(
+                switch (capture.state) {
+                  CaptureState.draft => uiStrings.t('state.draft'),
+                  CaptureState.trashed => uiStrings.t('state.trashed'),
+                  _ => uiStrings.t('state.committed'),
+                },
+                style: const TextStyle(color: SketchColors.muted, fontSize: 12),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            capture.state == CaptureState.draft ? '正在写的草稿' : '刚刚收好的记录',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: SketchColors.ink,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Expanded(
+            child: Text(
+              capture.draftText.trim().isEmpty
+                  ? '（没有文字，只有材料）'
+                  : capture.draftText,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: SketchColors.text, fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 
   Widget _timelineFooter() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (_capture.loadingMore)
+      // 已经有内容时，翻页的进度由末尾的占位骨架表示，不再额外顶一个转圈
+      // （转圈会把页面往下推一下，看起来像跳帧）。只有「一条都还没有」时才用它。
+      if (_capture.loadingMore && _capture.recent.isEmpty)
         const Center(
           child: Padding(
             padding: EdgeInsets.all(16),
@@ -1942,14 +2295,30 @@ class _ExperienceShellState extends State<ExperienceShell>
       'index' => IndexSettingsPanel(controller: _indexSettings),
       'model' => _modelPanel(),
       'schedule' => _schedulePanel(),
-      'plugins' => _pluginsPanel(),
+      'plugins' => PluginsPanel(
+        api: widget.api,
+        pickPackage: _pickPluginPackage,
+        capabilities: widget.snapshot?.coreInfo.capabilities ?? const {},
+      ),
       'backup' => BackupRestorePanel(
         controller: _libraryCare,
         pickBackupTarget: _pickBackupTarget,
         pickBackupPackage: _pickBackupPackage,
+        openRestoredLibrary: widget.onSwitchLibrary == null
+            ? null
+            : _switchLibrary,
+        libraryPath: widget.libraryPath,
+        defaultLibraryPath: widget.defaultLibraryPath,
       ),
       'export' => ReadableExportPanel(controller: _readableExport),
-      'storage' => StorageTrashPanel(controller: _libraryCare),
+      'storage' => StorageTrashPanel(
+        controller: _libraryCare,
+        // 恢复之后时间线要重新读：不然回到「片段」看不到刚恢复的那条。
+        onRestored: () async {
+          await _capture.refresh();
+          if (mounted) setState(() {});
+        },
+      ),
       'recording' => _recordingPanel(),
       'loading' => _loadingPanel(),
       _ => _coverPanel(),
@@ -2416,115 +2785,83 @@ class _ExperienceShellState extends State<ExperienceShell>
     await controller.setAutoOrganizeTime(text);
   }
 
-  Widget _pluginsPanel() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _title('插件', '看清功能和权限，再决定是否启用。'),
-      const SizedBox(height: 20),
-      _notice('插件还没接上，下面的开关是预览。'),
-      const SizedBox(height: 18),
-      SketchFrame(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              '示例导出插件 · v0.1',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              '作者：社区示例 · Windows / Android',
-              style: TextStyle(color: SketchColors.muted),
-            ),
-            const SizedBox(height: 12),
-            const Text('权限：读取用户选中的日记；写入用户指定的导出位置。'),
-            const Divider(color: SketchColors.line, height: 27),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('演示启用状态'),
-              value: _pluginEnabled,
-              onChanged: (value) => setState(() => _pluginEnabled = value),
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
+  /// 切到恢复出来的资料库。
+  ///
+  /// 切之前必须把当前草稿存好：新库打开之后，旧库里的这条草稿在界面上就没了，
+  /// 没存的部分等于丢了。存失败就不切——宁可让用户重试，也不能悄悄丢内容。
+  Future<void> _switchLibrary(String? libraryPath) async {
+    final switchTo = widget.onSwitchLibrary;
+    if (switchTo == null) return;
+    if (_capture.canFinish || _capture.text.trim().isNotEmpty) {
+      final saved = await _capture.saveNow();
+      if (!saved) {
+        if (mounted) _toast('当前这条还没保存好，先不切换资料库。');
+        return;
+      }
+    }
+    // 录音会话绑在旧库上，切之前收掉，别让它继续往一个关掉的库里写。
+    _recording?.dispose();
+    _recording = null;
+    _recordingCaptureId = null;
+    await switchTo(libraryPath);
+  }
 
-  Widget _recordingPanel() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _title('录音', '一句话或一次长谈，用同一个入口。'),
-      const SizedBox(height: 20),
-      _notice('真实麦克风采集尚未接入。此页只预览准备、录制、暂停、保存的布局，不会录音。'),
-      const SizedBox(height: 18),
-      SketchFrame(
-        child: Column(
-          children: [
-            const Icon(Icons.mic_none, size: 55, color: SketchColors.ink),
-            const SizedBox(height: 15),
-            Text(
-              switch (_recordingDemoState) {
-                'recording' => '流程预览：录制中（没有采集声音）',
-                'paused' => '流程预览：已暂停',
-                'saved' => '流程预览：片段已收好',
-                _ => '等待麦克风准备',
-              },
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 7),
-            const Text(
-              '获得真实首个音频缓冲后，才显示“正在录音”。',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: SketchColors.muted),
-            ),
-            const SizedBox(height: 20),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 9,
-              runSpacing: 9,
-              children: [
-                if (_recordingDemoState == 'idle' ||
-                    _recordingDemoState == 'saved')
-                  SketchAction(
-                    label: '模拟开始',
-                    icon: Icons.fiber_manual_record,
-                    onPressed: () =>
-                        setState(() => _recordingDemoState = 'recording'),
-                  ),
-                if (_recordingDemoState == 'recording')
-                  SketchAction(
-                    label: '模拟暂停',
-                    icon: Icons.pause,
-                    onPressed: () =>
-                        setState(() => _recordingDemoState = 'paused'),
-                  ),
-                if (_recordingDemoState == 'paused')
-                  SketchAction(
-                    label: '模拟继续',
-                    icon: Icons.play_arrow,
-                    onPressed: () =>
-                        setState(() => _recordingDemoState = 'recording'),
-                  ),
-                if (_recordingDemoState == 'recording' ||
-                    _recordingDemoState == 'paused')
-                  SketchAction(
-                    label: '模拟结束',
-                    icon: Icons.stop,
-                    onPressed: () => setState(() {
-                      _recordingDemoState = 'saved';
-                      _attachments.add('录音占位');
-                    }),
-                  ),
-                SketchAction(label: '返回文字记录', filled: true, onPressed: _back),
-              ],
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
+  /// 打开录音页：先把「这一条」落成草稿，录音才有地方挂。
+  ///
+  /// 草稿建不出来就不进页面——进去也只能录一段挂不上去的音，那是骗人。
+  /// 选一个插件包（`.zip`）。核心只接受它自己认识的包结构，检查不通过就装不上。
+  Future<String?> _pickPluginPackage() async {
+    try {
+      final file = await openFile();
+      return file?.path;
+    } on Object {
+      if (mounted) _toast('打不开文件选择器，请稍后重试。');
+      return null;
+    }
+  }
+
+  Future<void> _openRecording() async {
+    if (widget.demoMode) {
+      _toast('演示模式不收音，也不会写进资料库。');
+      return;
+    }
+    final existing = _recording;
+    if (existing != null && existing.isActive) {
+      _openPanel('recording');
+      return;
+    }
+    final captureId = await _capture.ensureDraftId();
+    if (!mounted) return;
+    if (captureId == null) {
+      _toast('这条记录还没建好，现在不能录音。');
+      return;
+    }
+    if (_recordingCaptureId != captureId) {
+      _recording?.dispose();
+      _recording = RecordingController(
+        api: widget.api,
+        engine: MicrophoneRecordingEngine(),
+        captureId: captureId,
+      )..addListener(_onRecordingChanged);
+      _recordingCaptureId = captureId;
+    }
+    _openPanel('recording');
+  }
+
+  Widget _recordingPanel() {
+    final controller = _recording;
+    if (controller == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _title('录音', '一句话或一次长谈，用同一个入口。'),
+          const SizedBox(height: 20),
+          _notice('录音还没有准备好：这条记录还没建好。返回后重试。'),
+        ],
+      );
+    }
+    return RecordingPanel(api: widget.api, controller: controller);
+  }
 
   Widget _coverPanel() => Center(
     child: ConstrainedBox(
@@ -2584,6 +2921,38 @@ class _ExperienceShellState extends State<ExperienceShell>
     ),
   );
 
+  /// 从搜索结果打开一条**纯文字**记录：先按 id 读回完整记录，再走正常的记录详情。
+  ///
+  /// 命中可能不在最近 20 条缓存里，所以不能只查 `_capture.recent`。
+  Future<void> _openCaptureFromSearch(SearchHit hit) async {
+    try {
+      final capture = await widget.api.getCapture(hit.captureId);
+      if (!mounted) return;
+      _flushDraft();
+      if (capture.state == CaptureState.committed &&
+          capture.orderedSourceIds.isNotEmpty) {
+        _revisionSourceKind = null;
+        _revisionLocator = null;
+        unawaited(
+          _revisions.open(
+            sourceId: capture.orderedSourceIds.first,
+            captureId: capture.id,
+            captureRevision: capture.revision,
+            initialText: capture.draftText,
+          ),
+        );
+      }
+      setState(() {
+        _detailCapture = capture;
+        _revisionView = '正文';
+        _editingRevision = false;
+        _detail = capture.id;
+      });
+    } on Object {
+      if (mounted) _toast('这条记录暂时打不开，请稍后重试。');
+    }
+  }
+
   Widget _detailPage(bool desktop) {
     final detail = _detail!;
     if (detail == 'search-hit' && _selectedSearchHit != null) {
@@ -2633,7 +3002,8 @@ class _ExperienceShellState extends State<ExperienceShell>
         ],
       );
     }
-    final capture = _capture.recent.where((c) => c.id == detail).firstOrNull;
+    final capture = _capture.recent.where((c) => c.id == detail).firstOrNull ??
+        (_detailCapture?.id == detail ? _detailCapture : null);
     if (!widget.demoMode &&
         capture?.state == CaptureState.committed &&
         capture!.orderedSourceIds.isNotEmpty) {
@@ -2745,6 +3115,16 @@ class _ExperienceShellState extends State<ExperienceShell>
           ),
         ),
         _title(title, subtitle),
+        if (!widget.demoMode && revisions.sourceId != null) ...[
+          const SizedBox(height: 14),
+          SourceOriginalCard(
+            key: ValueKey('original-${revisions.sourceId}'),
+            api: widget.api,
+            sourceId: revisions.sourceId!,
+            sourceKind: _revisionSourceKind,
+            locator: _revisionLocator,
+          ),
+        ],
         if (diaryDayKey != null && !widget.demoMode) ...[
           const SizedBox(height: 12),
           SketchAction(
@@ -2968,4 +3348,9 @@ class _ExperienceShellState extends State<ExperienceShell>
 
   String _dateLabel(DateTime date) =>
       '${date.year} 年 ${date.month} 月 ${date.day} 日';
+
+  /// 表格里的日期用紧凑写法：列宽有限，「2026 年 11 月 6 日」会被截成
+  /// 「2026 年 11 月 …」，反而看不清是哪天。
+  String _compactDate(DateTime date) =>
+      '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 }

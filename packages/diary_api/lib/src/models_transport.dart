@@ -874,6 +874,9 @@ class SourceLocation {
     required this.available,
     this.assetId,
     this.reason,
+    this.sourceKind,
+    this.originalName,
+    this.mimeType,
   });
 
   final String sourceRef;
@@ -882,6 +885,19 @@ class SourceLocation {
   final String? assetId;
   final String? reason;
 
+  /// 这份原件是什么（文字 / 录音 / 照片 / 视频 / 文件 / 链接）。
+  ///
+  /// 界面靠它决定「怎么打开」：录音给播放器、照片给预览、文档交给外部程序。
+  /// 找不到来源时为空——**不编一个类型出来**。
+  final SourceKind? sourceKind;
+
+  /// 原件导入时的文件名与核心判定的 MIME。
+  ///
+  /// 文件库里的 blob 用内容哈希当文件名、没有扩展名，外部程序据此判断不了类型。
+  /// 界面要能把这件**可信的**原始信息交出去，而不是靠嗅探猜。
+  final String? originalName;
+  final String? mimeType;
+
   @override
   bool operator ==(Object other) =>
       other is SourceLocation &&
@@ -889,11 +905,22 @@ class SourceLocation {
       other.locator == locator &&
       other.available == available &&
       other.assetId == assetId &&
-      other.reason == reason;
+      other.reason == reason &&
+      other.sourceKind == sourceKind &&
+      other.originalName == originalName &&
+      other.mimeType == mimeType;
 
   @override
-  int get hashCode =>
-      Object.hash(sourceRef, locator, available, assetId, reason);
+  int get hashCode => Object.hash(
+    sourceRef,
+    locator,
+    available,
+    assetId,
+    reason,
+    sourceKind,
+    originalName,
+    mimeType,
+  );
 
   @override
   String toString() => 'SourceLocation($sourceRef, available: $available)';
@@ -1313,6 +1340,173 @@ class PluginPackageReport {
       'PluginPackageReport($packageId, compatible: $compatible)';
 }
 
+/// 插件产出的一份文件（导出物）。
+class PluginArtifact {
+  const PluginArtifact({
+    required this.fileName,
+    required this.mediaType,
+    required this.byteSize,
+    required this.sha256,
+    this.path,
+    this.content,
+  });
+
+  final String fileName;
+  final String mediaType;
+  final int byteSize;
+  final String sha256;
+
+  /// 文件库里的绝对路径；内存库没有落盘时为空。
+  final String? path;
+
+  /// 文本内容的副本（最多 1 MiB），二进制为空。
+  final String? content;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PluginArtifact &&
+      other.fileName == fileName &&
+      other.mediaType == mediaType &&
+      other.byteSize == byteSize &&
+      other.sha256 == sha256 &&
+      other.path == path &&
+      other.content == content;
+
+  @override
+  int get hashCode =>
+      Object.hash(fileName, mediaType, byteSize, sha256, path, content);
+
+  @override
+  String toString() => 'PluginArtifact($fileName, $byteSize 字节)';
+}
+
+/// 派生内容的来源定位。
+class PluginSourceRef {
+  const PluginSourceRef({
+    required this.sourceId,
+    this.sourceRevisionId,
+    this.locatorJson,
+  });
+
+  final String sourceId;
+  final String? sourceRevisionId;
+
+  /// 可读定位的 JSON 文本（例如 `{"type":"text_range",...}`）。
+  final String? locatorJson;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PluginSourceRef &&
+      other.sourceId == sourceId &&
+      other.sourceRevisionId == sourceRevisionId &&
+      other.locatorJson == locatorJson;
+
+  @override
+  int get hashCode => Object.hash(sourceId, sourceRevisionId, locatorJson);
+}
+
+/// 插件返回的**候选**派生内容。不会自动写进日记。
+class PluginDerivedContent {
+  const PluginDerivedContent({
+    required this.kind,
+    required this.text,
+    this.sourceRefs = const [],
+  });
+
+  final String kind;
+  final String text;
+  final List<PluginSourceRef> sourceRefs;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PluginDerivedContent &&
+      other.kind == kind &&
+      other.text == text &&
+      listEquals(other.sourceRefs, sourceRefs);
+
+  @override
+  int get hashCode => Object.hash(kind, text, Object.hashAll(sourceRefs));
+}
+
+/// 一次插件调用的完整结果。
+///
+/// 契约的 `invokePlugin` 只给票据（`jobId`）；结果用 `pluginRun(jobId)` 读回来。
+class PluginRunResult {
+  const PluginRunResult({
+    required this.runId,
+    required this.pluginId,
+    required this.activation,
+    required this.status,
+    this.output,
+    this.artifacts = const [],
+    this.derivedContents = const [],
+    this.logs = const [],
+    this.warnings = const [],
+    this.errorCode,
+    this.errorMessage,
+    this.durationMs = 0,
+    this.instructionsUsed,
+  });
+
+  final String runId;
+  final String pluginId;
+  final String activation;
+
+  /// `succeeded` / `failed` 等，由核心给。
+  final String status;
+
+  final String? output;
+  final List<PluginArtifact> artifacts;
+  final List<PluginDerivedContent> derivedContents;
+  final List<String> logs;
+  final List<String> warnings;
+  final String? errorCode;
+  final String? errorMessage;
+  final int durationMs;
+
+  /// 这一轮消耗的 Wasm 指令预算；声明式插件为空。
+  final int? instructionsUsed;
+
+  bool get failed => errorCode != null || status == 'failed';
+
+  @override
+  bool operator ==(Object other) =>
+      other is PluginRunResult &&
+      other.runId == runId &&
+      other.pluginId == pluginId &&
+      other.activation == activation &&
+      other.status == status &&
+      other.output == output &&
+      listEquals(other.artifacts, artifacts) &&
+      listEquals(other.derivedContents, derivedContents) &&
+      listEquals(other.logs, logs) &&
+      listEquals(other.warnings, warnings) &&
+      other.errorCode == errorCode &&
+      other.errorMessage == errorMessage &&
+      other.durationMs == durationMs &&
+      other.instructionsUsed == instructionsUsed;
+
+  @override
+  int get hashCode => Object.hash(
+    runId,
+    pluginId,
+    activation,
+    status,
+    output,
+    Object.hashAll(artifacts),
+    Object.hashAll(derivedContents),
+    Object.hashAll(logs),
+    Object.hashAll(warnings),
+    errorCode,
+    errorMessage,
+    durationMs,
+    instructionsUsed,
+  );
+
+  @override
+  String toString() => 'PluginRunResult($pluginId, $status)';
+}
+
 /// 插件调用票据。invoke 受授权与预算约束。
 class PluginInvocationTicket {
   const PluginInvocationTicket({required this.jobId});
@@ -1428,6 +1622,7 @@ class ExportRequest {
     required this.toDayKey,
     this.format = 'markdown',
     this.includeAssets = false,
+    this.assetKinds = const [],
   });
 
   final String fromDayKey;
@@ -1435,13 +1630,25 @@ class ExportRequest {
   final String format;
   final bool includeAssets;
 
+  /// 只带这些类型的原件（`image` / `audio` / `video` / `file`）；空表示全都带。
+  final List<String> assetKinds;
+
   @override
   bool operator ==(Object other) =>
       other is ExportRequest &&
       other.fromDayKey == fromDayKey &&
       other.toDayKey == toDayKey &&
       other.format == format &&
-      other.includeAssets == includeAssets;
+      other.includeAssets == includeAssets &&
+      _sameKinds(other.assetKinds, assetKinds);
+
+  static bool _sameKinds(List<String> left, List<String> right) {
+    if (left.length != right.length) return false;
+    for (var index = 0; index < left.length; index++) {
+      if (left[index] != right[index]) return false;
+    }
+    return true;
+  }
 
   @override
   int get hashCode => Object.hash(fromDayKey, toDayKey, format, includeAssets);

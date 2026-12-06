@@ -255,10 +255,29 @@ CREATE TABLE IF NOT EXISTS plugin_grants (...);
   `ExportRequest`；
 - 插件导出产物仍是同步返回的 `PluginRunResult.output` + `PluginArtifact`，与
   `exports.create` 的核心管理导出目录是**两条路**：前者归插件、后者归核心；
-- 桥接适配层已接上插件管理（inspect/install/enable/disable/uninstall/list）；
-  `DiaryApi.invokePlugin` 是「返回 jobId」的票据形状，而核心 `run_plugin` 同步返回完整
-  结果，两者还没任务化对齐，因此 `plugins.invoke` 仍不在 Dart 适配层的能力清单里；
-  完整结果可以通过生成的 `BridgeSession.runPlugin` 直接取。
+- 桥接适配层已接上插件管理（inspect/install/enable/disable/uninstall/list）与
+  **调用**（`plugins.invoke` / `plugins.run`）；
+- 契约的 `invokePlugin` 是票据形状，而核心的 `run_plugin` 同步返回完整结果。取舍与
+  备份/导出完全一致：**同步执行完之后写一条 `plugin` 任务记录**，票据指向这条已经
+  完成的记录（不是排队任务）；运行结果按 `jobId` 落在资料库的 `plugin-runs/<jobId>.json`，
+  用 `plugins.run(jobId)` 读回来。插件自己报失败时任务行是 `failed`，不是 `succeeded`；
+- 声明式插件要带 `templateId`（模板列表现在随 `Plugin.templates` 一起返回），
+  导出类插件可以带 `versionIds` / `fromDayKey` / `toDayKey`；
+- **界面真的能把这些输入收上来**（`plugins_panel.dart`）：
+  - 有模板的插件先选模板；`kind == style` 再选一份用户保存过的风格
+    （`StyleProfile` 随 `invokePlugin(styleProfile:)` 传给核心，核心不替用户编风格）；
+    `kind == export` 的模板给出日期范围；
+  - **代码型导出插件**（Wasm，`templates` 为空、激活点是 `export.start`）要的是
+    「用户选定的日记版本」：界面列出**有当前版本的天**，选一天就把那天的
+    `currentVersionId` 作为 `versionIds` 传下去。插件里 `run()` 返回 2 就是
+    「没选日记」，所以库里一天都没生成过时界面如实说「先去生成一天」，**不假装能跑**；
+  - 列表是**翻页扫出来的**（每页 100 天、最多 20 页）。扫到上限还没找到时，界面说的是
+    「已经查了最近 N 天，还没找到——**这不等于库里没有**」，并始终提供「按日期选…」：
+    `getDay(dayKey)` 是 O(1) 的，不受扫描上限影响。以前扫到上限就判「库里没有日记」，
+    2000 天之后的历史日记根本导不出来；
+  - 没有保存过风格时同样如实说「先去存一份」。
+  以前界面只传插件 id 与激活点，按下去只会得到「声明式插件需要 templateId」或
+  插件的「没选日记」。
 
 ## 11. 没有做到的（如实）
 
@@ -274,3 +293,29 @@ CREATE TABLE IF NOT EXISTS plugin_grants (...);
 7. **插件市场里的自动更新**：升级是用户显式安装；没有后台自动更新。
 8. **多插件并发**：调用是同步的，没有并行调度；插件任务化（崩溃恢复、取消正在跑的
    调用）仍是后续工作。停用后新调用被拒；已经开始的同步调用没有抢占式中断。
+
+---
+
+# 阅读导出：附带原始材料（zip）
+
+`exports.create` 的 `includeAssets = true` 现在真的支持了（以前直接拒绝）。产物是
+**一个 zip**：
+
+```
+readable-export-2026-11-01_2026-11-13.zip
+├── reading.md            # 正文（与不附带原件时逐字相同）
+├── assets/001-截图.png   # 这几天里没进回收站的记录所挂的原件
+├── assets/002-录音.wav
+└── manifest.json         # 日期、原件清单（名字/哈希/大小/来源）、restorable=false
+```
+
+几条边界：
+
+- **收哪些原件**：`captures.day_key` 落在范围内、且没进回收站的记录所挂的原件；
+  按 `sha256` 去重（同一张图被两条记录引用只带一次）。
+- **原件不在文件库里就报错**（`asset_missing`），不静默跳过——一份「附带原件」的
+  导出少了原件，比直接失败更糟。
+- **不是备份**：包里没有数据库与索引，`restorable` 恒为 `false`，清单里也写明。
+- **仍然不覆盖**：`create_new` 抢占文件名，重名加 `-2`、`-3`。
+- 为什么是 zip 而不是目录：`ExportTicket` 只给一个路径，界面「另存为」也是拷一个
+  文件；目录会让这两条都要另开一套语义。

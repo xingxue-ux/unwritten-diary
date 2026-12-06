@@ -183,6 +183,17 @@ abstract class DiaryApi {
   /// 恢复录音：不假设最后一段完好，明确报告末尾缺口。
   Future<RecordingRecovery> recoverRecording({String? recordingId});
 
+  /// 丢弃一段**还没最终化**的录音（用户按了录音又放弃）。
+  ///
+  /// 契约原本只给了 `prepare → finalize` 一条出路，于是「按下录音又立刻放弃」
+  /// 的会话会永远停在 `preparing`/`recording`，下次启动被数成「上次没来得及
+  /// 收尾的录音」——一句假警报。这个方法是那条出口。
+  ///
+  /// - 幂等：会话不存在时正常返回（重试不该报错）。
+  /// - 已经最终化的录音会报 `invalidState`：音频已经挂到记录上，删会话会留下
+  ///   指向空资产的来源。
+  Future<void> discardRecording({required String recordingId});
+
   /// 打开只读句柄或限域租约。
   Future<AssetLease> openAsset({
     required String assetId,
@@ -466,11 +477,36 @@ abstract class DiaryApi {
   Future<List<Plugin>> listPlugins();
 
   /// 调用插件，受授权与执行预算约束。
+  ///
+  /// 票据指向一条**已经完成**的任务记录（核心的插件执行是同步的，沙箱有预算上限），
+  /// 不是排队任务。结果用 [pluginRun] 按 `jobId` 读回来。
   Future<PluginInvocationTicket> invokePlugin({
     required String pluginId,
     required String command,
     List<String>? captureIds,
+
+    /// 声明式插件必填：调用哪个模板（见 [Plugin.templates]）。
+    String? templateId,
+
+    /// 导出模板的输出格式；必须与模板声明的 format 一致。
+    String? format,
+
+    /// 作为**数据**交给插件的附加文字（不是指令），有大小上限。
+    String? inputText,
+
+    /// 用户选定的日记版本（导出类插件用）。
+    List<String>? versionIds,
+
+    /// 日期范围（闭区间，最多 366 天）；导出类插件可以按日期导出。
+    String? fromDayKey,
+    String? toDayKey,
+
+    /// 风格模板的输入。`kind == style` 的模板必填——核心不替用户编一份风格。
+    StyleProfile? styleProfile,
   });
+
+  /// 读回一次插件调用的结果。没有这条记录（例如内存库）时返回 `null`。
+  Future<PluginRunResult?> pluginRun(String jobId);
 
   // ------------------------------------------------------- 备份与导出
 

@@ -20,7 +20,11 @@ class _ReadableExportPanelState extends State<ReadableExportPanel> {
   late DateTime _from;
   late DateTime _to;
   String _format = 'markdown';
+  /// 是否把原件一起带走。打开时产物是**一个 zip**（正文 + `assets/` + 清单）。
   bool _includeAssets = false;
+
+  /// 只带这些类型的原件；空 = 全都带。
+  final Set<String> _assetKinds = {'image', 'audio', 'video', 'file'};
 
   ReadableExportController get controller => widget.controller;
 
@@ -101,24 +105,72 @@ class _ReadableExportPanelState extends State<ReadableExportPanel> {
               ),
               const SizedBox(height: 10),
               SwitchListTile(
+                key: const ValueKey('include-assets'),
                 contentPadding: EdgeInsets.zero,
                 title: const Text('附带原始材料'),
-                subtitle: const Text('文件会更大；正文始终包含在导出中。'),
+                subtitle: Text(
+                  _includeAssets
+                      ? '会打成一个 zip：正文 + 这一天的原件 + 清单。文件更大，但不是备份。'
+                      : '打开后连原件一起带走（zip）；正文始终包含在导出中。',
+                ),
+                // 空集合在核心那里等于「全都带」，所以**不能**把「一类都没选」
+                // 原样传下去——那会把用户明确排除的原件又带回来。
                 value: _includeAssets,
                 onChanged: (value) => setState(() => _includeAssets = value),
               ),
+              if (_includeAssets)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 6),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final kind in const {
+                        'image': '图片',
+                        'audio': '录音',
+                        'video': '视频',
+                        'file': '文件',
+                      }.entries)
+                        FilterChip(
+                          key: ValueKey('asset-kind-${kind.key}'),
+                          label: Text(kind.value),
+                          selected: _assetKinds.contains(kind.key),
+                          onSelected: (selected) => setState(() {
+                            if (selected) {
+                              _assetKinds.add(kind.key);
+                            } else {
+                              _assetKinds.remove(kind.key);
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
+                ),
+              if (_includeAssets && _assetKinds.isEmpty) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  '四类都不选就等于不带原件。要么至少留一类，要么把「附带原始材料」关掉。',
+                  key: ValueKey('asset-kinds-empty'),
+                  style: TextStyle(color: SketchColors.muted, fontSize: 12),
+                ),
+              ],
               const SizedBox(height: 12),
               SketchAction(
                 key: const ValueKey('create-readable-export'),
                 label: controller.working ? '正在导出…' : '生成阅读文档',
                 icon: Icons.article_outlined,
                 filled: true,
-                onPressed: controller.canCreate && !controller.working
+                onPressed:
+                    controller.canCreate &&
+                        !controller.working &&
+                        !(_includeAssets && _assetKinds.isEmpty)
                     ? () => controller.create(
                         from: _from,
                         to: _to,
                         format: _format,
                         includeAssets: _includeAssets,
+                        assetKinds: _includeAssets
+                            ? _assetKinds.toList(growable: false)
+                            : const [],
                       )
                     : null,
               ),
@@ -155,7 +207,9 @@ class _ReadableExportPanelState extends State<ReadableExportPanel> {
               if (controller.ticket?.packageTicket case final package?) ...[
                 const SizedBox(height: 8),
                 Text(
-                  '导出包：$package',
+                  package.endsWith('.zip')
+                      ? '导出包（zip，正文 + 原件）：$package'
+                      : '导出包：$package',
                   style: const TextStyle(
                     color: SketchColors.muted,
                     fontSize: 12,

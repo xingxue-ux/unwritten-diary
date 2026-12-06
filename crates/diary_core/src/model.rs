@@ -691,6 +691,60 @@ impl JobState {
     }
 }
 
+/// 平台上报的运行环境。契约 `core.setRuntimeState`。
+///
+/// 核心拿它**调整调度**，不拿它做别的事：录音正在进行、电量或内存告急时，
+/// 少跑重活。它不改变任何已经写进库里的数据。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuntimeState {
+    pub foreground: bool,
+    pub recording_active: bool,
+    pub memory_pressure: PressureLevel,
+    pub battery_pressure: PressureLevel,
+}
+
+impl Default for RuntimeState {
+    fn default() -> Self {
+        Self {
+            foreground: true,
+            recording_active: false,
+            memory_pressure: PressureLevel::Normal,
+            battery_pressure: PressureLevel::Normal,
+        }
+    }
+}
+
+impl RuntimeState {
+    /// 现在允许领取的最低任务优先级。
+    ///
+    /// 返回 `None` 表示不限制。规则只有两条，都是「别在用户正忙/设备吃紧时抢资源」：
+    /// - **录音进行中**：只跑保存与用户直接发起的整理（`>= 40`），后台提取与维护让路；
+    /// - **电量或内存告急**：只跑 `>= 30`，维护类（`AutoOrganize` / `Maintenance`）让路。
+    ///
+    /// 让路不是丢弃：任务留在队列里，状态不变，下一次 `run_due` 照常领取。
+    pub fn priority_floor(self) -> Option<i64> {
+        let critical = self.memory_pressure == PressureLevel::Critical
+            || self.battery_pressure == PressureLevel::Critical;
+        if self.recording_active {
+            Some(JobPriority::UserOrganize.value())
+        } else if critical {
+            Some(JobPriority::BackgroundExtract.value())
+        } else {
+            None
+        }
+    }
+}
+
+/// 压力档位。契约 `PressureLevel`。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PressureLevel {
+    Normal,
+    Moderate,
+    Critical,
+}
+
 /// 任务优先级，任务书 7.1 节。数字越大越先做。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1084,6 +1138,20 @@ pub struct SourceLocation {
     pub available: bool,
     pub asset_id: Option<String>,
     pub reason: Option<String>,
+    /// 这份原件是什么（文字 / 录音 / 照片 / 视频 / 文件 / 链接）。
+    ///
+    /// 界面要靠它决定「怎么打开」：录音给播放器、照片给预览、文档交给外部程序。
+    /// 以前没有这一项，界面只能猜——于是录音的详情页画不出播放器。
+    /// 找不到来源时是 `None`，不编一个类型出来。
+    pub source_kind: Option<SourceKind>,
+
+    /// 原件导入时的文件名与核心判定的 MIME。
+    ///
+    /// 文件库里的 blob 用内容哈希当文件名、**没有扩展名**，外部程序据此无法判断
+    /// 类型（Windows 只会弹「你要如何打开此文件」）。界面要能把「这是 .txt / .pdf /
+    /// .docx」这件事交出去，所以这里把可信的原始信息一并返回——**不是**让界面去猜。
+    pub original_name: Option<String>,
+    pub mime_type: Option<String>,
 }
 
 /// 索引覆盖状态，契约第 4.4 节 `indexes.status`。
@@ -2055,9 +2123,13 @@ pub struct ExportRequest {
     pub to_day_key: String,
     /// `markdown` / `plain_text`。
     pub format: String,
-    /// 契约字段。本构建的阅读导出只写正文，**不随附原件**；传 `true` 会明确拒绝，
-    /// 不静默忽略。
+    /// 是否把原件一起带走。为 `true` 时产物是一个 zip（正文 + `assets/` + 清单）。
     pub include_assets: bool,
+    /// 只带这些类型的原件（`image` / `audio` / `video` / `file`）；空表示全都带。
+    ///
+    /// 默认空：老调用方不传就是全带，行为与以前一致。
+    #[serde(default)]
+    pub asset_kinds: Vec<String>,
 }
 
 /// 可阅读导出的结果（#113）。

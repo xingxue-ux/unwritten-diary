@@ -7,6 +7,7 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
 import 'ai_diary_controller.dart';
+import 'text_diff.dart';
 import 'provider_consent.dart';
 import 'core_wakeup.dart';
 import 'sketch_ui.dart';
@@ -42,6 +43,9 @@ class _AiDiaryPanelState extends State<AiDiaryPanel> {
   /// 点「整理这一天」之后、票据回来之前。
   bool _generating = false;
   String? _setupError;
+
+  /// 是否展开「全部版本」。默认收起：大多数人只关心当前版和候选。
+  bool _showAllVersions = false;
 
   static String _key(DateTime day) =>
       '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
@@ -307,10 +311,27 @@ class _AiDiaryPanelState extends State<AiDiaryPanel> {
         const SizedBox(height: 26),
         _sectionTitle('当前正文'),
         const SizedBox(height: 10),
-        if (controller.current case final current?)
-          _versionCard(current, isCurrent: true)
-        else
+        if (controller.current case final current?) ...[
+          _versionCard(current, isCurrent: true),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 9,
+            runSpacing: 9,
+            children: [
+              SketchAction(
+                key: const Key('diary-edit'),
+                label: '编辑正文',
+                icon: Icons.edit_outlined,
+                onPressed: controller.busy
+                    ? null
+                    : () => unawaited(_editVersion(controller, current)),
+              ),
+            ],
+          ),
+        ] else
           _hint('还没有正文。'),
+        const SizedBox(height: 23),
+        _allVersionsSection(controller),
         const SizedBox(height: 23),
         _sectionTitle('整理候选'),
         const SizedBox(height: 10),
@@ -363,6 +384,32 @@ class _AiDiaryPanelState extends State<AiDiaryPanel> {
         ],
       ],
     );
+  }
+
+  /// 编辑当前正文并存成**新版本**。
+  ///
+  /// 保存走 `saveDiaryEdit`：新版本成为当前，旧当前版退成候选（仍可读回）。
+  /// 这里不覆盖任何东西——「人工改过的字不能被重新整理悄悄盖掉」是这条链的前提。
+  ///
+  /// **保存成功之前不关对话框**。以前是先 `pop` 再保存，保存失败时用户刚敲的字
+  /// 就跟着对话框一起没了：正文没被覆盖，但输入失去了恢复入口。现在失败时对话框
+  /// 留着、正文留着、错误显示在里面，可以直接重试或复制出来。
+  Future<void> _editVersion(
+    AiDiaryController controller,
+    DiaryVersion version,
+  ) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      // 点外面不关：误触一下就把整段输入丢掉，代价太大。
+      barrierDismissible: false,
+      builder: (context) => _EditVersionDialog(
+        controller: controller,
+        version: version,
+      ),
+    );
+    if (saved == true && mounted) {
+      unawaited(CoreWakeupScheduler.afterCoreMutation(widget.api));
+    }
   }
 
   Widget _jobCard(AiDiaryController controller, Job job) => SketchFrame(
@@ -423,6 +470,151 @@ class _AiDiaryPanelState extends State<AiDiaryPanel> {
     return '$phase$reason';
   }
 
+  /// 全部版本：当前版和候选之外的旧版也能翻出来看，还能和当前版逐行对比。
+  ///
+  /// 以前这一页只有「当前版 + 候选」，被采纳过又换掉的版本在界面上就再也看不到了
+  /// （数据一直在库里，只是没有入口）。
+  Widget _allVersionsSection(AiDiaryController controller) {
+    final versions = controller.versions;
+    if (versions.length <= 1 + controller.candidates.length) {
+      return const SizedBox.shrink();
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: _sectionTitle('全部版本（${versions.length}）')),
+            TextButton(
+              key: const Key('toggle-all-versions'),
+              onPressed: () =>
+                  setState(() => _showAllVersions = !_showAllVersions),
+              child: Text(_showAllVersions ? '收起' : '展开'),
+            ),
+          ],
+        ),
+        if (_showAllVersions) ...[
+          const SizedBox(height: 6),
+          for (final version in versions) ...[
+            _versionRow(controller, version),
+            const SizedBox(height: 8),
+          ],
+        ],
+      ],
+    );
+  }
+
+  Widget _versionRow(AiDiaryController controller, DiaryVersion version) {
+    final isCurrent = controller.current?.id == version.id;
+    final isCandidate = controller.candidates.any(
+      (item) => item.id == version.id,
+    );
+    final origin = version.origin == DiaryVersionOrigin.userEdit
+        ? '人工修订'
+        : 'AI 整理';
+    final marker = isCurrent
+        ? '当前'
+        : isCandidate
+        ? '候选'
+        : '历史';
+    return SketchFrame(
+      key: ValueKey('version-row-${version.id}'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${_versionTime(version.createdAt)} · $origin · $marker',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13),
+            ),
+          ),
+          if (!isCurrent)
+            TextButton(
+              key: ValueKey('version-adopt-${version.id}'),
+              onPressed: controller.busy
+                  ? null
+                  : () => unawaited(controller.adopt(version.id)),
+              child: const Text('设为当前'),
+            ),
+          TextButton(
+            key: ValueKey('version-diff-${version.id}'),
+            onPressed: () => unawaited(_showDiff(controller, version)),
+            child: const Text('和当前对比'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 逐行对比这一版和当前正文。
+  Future<void> _showDiff(
+    AiDiaryController controller,
+    DiaryVersion version,
+  ) async {
+    final current = controller.current;
+    if (current == null) return;
+    final lines = diffLines(current.body, version.body);
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('和当前对比 · ${_versionTime(version.createdAt)}'),
+        content: SizedBox(
+          width: 640,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  '下面是这一版相对当前正文的逐行差异：绿色是新增，红色是删掉的。',
+                  style: TextStyle(fontSize: 12, color: SketchColors.muted),
+                ),
+                const SizedBox(height: 10),
+                if (!hasChanges(lines))
+                  const Text('这一版和当前正文逐行相同。')
+                else
+                  for (final line in lines)
+                    Container(
+                      color: switch (line.kind) {
+                        'added' => const Color(0x1A2E7D32),
+                        'removed' => const Color(0x1AC62828),
+                        _ => null,
+                      },
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      child: Text(
+                        switch (line.kind) {
+                          'added' => '+ ${line.text}',
+                          'removed' => '- ${line.text}',
+                          _ => '  ${line.text}',
+                        },
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: switch (line.kind) {
+                            'added' => const Color(0xFF2E7D32),
+                            'removed' => const Color(0xFFC62828),
+                            _ => SketchColors.muted,
+                          },
+                        ),
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _versionCard(
     DiaryVersion version, {
     required bool isCurrent,
@@ -431,8 +623,20 @@ class _AiDiaryPanelState extends State<AiDiaryPanel> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          isCurrent ? '当前阅读版' : 'AI 整理候选 · 尚未采纳',
+          // **按来源标**，不能一律写「AI 整理候选」：人工改过的版本退成候选之后
+          // 也被这么标，用户就分不清哪一版是自己写的了。
+          switch ((isCurrent, version.origin)) {
+            (true, DiaryVersionOrigin.userEdit) => '当前阅读版 · 你改过的',
+            (true, _) => '当前阅读版',
+            (false, DiaryVersionOrigin.userEdit) => '人工修订 · 尚未采纳',
+            (false, _) => 'AI 整理候选 · 尚未采纳',
+          },
           style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          _versionTime(version.createdAt),
+          style: const TextStyle(color: SketchColors.muted, fontSize: 12),
         ),
         const SizedBox(height: 8),
         Text(
@@ -459,6 +663,16 @@ class _AiDiaryPanelState extends State<AiDiaryPanel> {
     ),
   );
 
+  /// 版本时间：本地时区的「2026-11-12 21:30」。同一天有多版时靠它区分先后。
+  String _versionTime(DateTime value) {
+    final local = value.toLocal();
+    final month = local.month.toString().padLeft(2, '0');
+    final day = local.day.toString().padLeft(2, '0');
+    final hour = local.hour.toString().padLeft(2, '0');
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '${local.year}-$month-$day $hour:$minute';
+  }
+
   Widget _sectionTitle(String label) => Text(
     label,
     style: const TextStyle(
@@ -483,5 +697,105 @@ class _AiDiaryPanelState extends State<AiDiaryPanel> {
     text,
     key: Key('hint-$text'),
     style: const TextStyle(color: SketchColors.muted, height: 1.5),
+  );
+}
+
+/// 编辑正文的对话框：**保存成功才关**。
+///
+/// 失败时把错误显示在框里、正文原样保留，用户可以重试、也可以先把内容复制出来。
+class _EditVersionDialog extends StatefulWidget {
+  const _EditVersionDialog({required this.controller, required this.version});
+
+  final AiDiaryController controller;
+  final DiaryVersion version;
+
+  @override
+  State<_EditVersionDialog> createState() => _EditVersionDialogState();
+}
+
+class _EditVersionDialogState extends State<_EditVersionDialog> {
+  late final TextEditingController _text = TextEditingController(
+    text: widget.version.body,
+  );
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final ok = await widget.controller.saveEdit(
+      baseVersionId: widget.version.id,
+      body: _text.text,
+    );
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() {
+      _saving = false;
+      // 控制器的 error 已经是「下一步该做什么」的人话；没有就兜一句。
+      _error = widget.controller.error ?? '没有保存成功，正文还在，可以再试一次。';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('编辑正文'),
+    content: SizedBox(
+      width: 520,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '保存后会成为新的一版，当前这一版会退成候选，不会被覆盖。',
+            style: TextStyle(fontSize: 12),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            key: const Key('diary-edit-field'),
+            controller: _text,
+            minLines: 8,
+            maxLines: 16,
+            enabled: !_saving,
+            decoration: const InputDecoration(border: OutlineInputBorder()),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _error!,
+              key: const Key('diary-edit-error'),
+              style: const TextStyle(color: SketchColors.ink, fontSize: 13),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              '你写的内容还在这个框里：可以再点一次「保存为新版」，也可以先复制出来。',
+              style: TextStyle(color: SketchColors.muted, fontSize: 12),
+            ),
+          ],
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+        child: const Text('取消'),
+      ),
+      TextButton(
+        key: const Key('diary-edit-save'),
+        onPressed: _saving ? null : () => unawaited(_save()),
+        child: Text(_saving ? '正在保存…' : '保存为新版'),
+      ),
+    ],
   );
 }

@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -220595239;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -839738847;
 
 // Section: executor
 
@@ -576,6 +576,59 @@ fn wire__crate__api__BridgeSession_create_export_impl(
                     let api_that_guard = api_that_guard.unwrap();
                     let output_ok =
                         crate::api::BridgeSession::create_export(&*api_that_guard, api_request)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__BridgeSession_discard_recording_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "BridgeSession_discard_recording",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeSession>,
+            >>::sse_decode(&mut deserializer);
+            let api_recording_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::BridgeError>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_that_guard = api_that_guard.unwrap();
+                    let output_ok = crate::api::BridgeSession::discard_recording(
+                        &*api_that_guard,
+                        api_recording_id,
+                    )?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -1645,6 +1698,58 @@ fn wire__crate__api__BridgeSession_install_plugin_impl(
         },
     )
 }
+fn wire__crate__api__BridgeSession_invoke_plugin_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "BridgeSession_invoke_plugin",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeSession>,
+            >>::sse_decode(&mut deserializer);
+            let api_invocation =
+                <diary_core::model::PluginInvocation>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::BridgeError>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_that_guard = api_that_guard.unwrap();
+                    let output_ok =
+                        crate::api::BridgeSession::invoke_plugin(&*api_that_guard, api_invocation)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__BridgeSession_job_status_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -2575,6 +2680,57 @@ fn wire__crate__api__BridgeSession_organize_templates_impl(
                     let api_that_guard = api_that_guard.unwrap();
                     let output_ok =
                         crate::api::BridgeSession::organize_templates(&*api_that_guard)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__BridgeSession_plugin_run_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "BridgeSession_plugin_run",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeSession>,
+            >>::sse_decode(&mut deserializer);
+            let api_job_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::BridgeError>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_that_guard = api_that_guard.unwrap();
+                    let output_ok =
+                        crate::api::BridgeSession::plugin_run(&*api_that_guard, api_job_id)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -4181,6 +4337,57 @@ fn wire__crate__api__BridgeSession_set_plugin_enabled_impl(
                         api_plugin_id,
                         api_enabled,
                     )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__BridgeSession_set_runtime_state_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "BridgeSession_set_runtime_state",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeSession>,
+            >>::sse_decode(&mut deserializer);
+            let api_state = <diary_core::model::RuntimeState>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::BridgeError>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_that_guard = api_that_guard.unwrap();
+                    let output_ok =
+                        crate::api::BridgeSession::set_runtime_state(&*api_that_guard, api_state)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -6072,6 +6279,72 @@ fn wire__diary_core__model__recording_state_wire_impl(
         },
     )
 }
+fn wire__diary_core__model__runtime_state_default_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "runtime_state_default",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(diary_core::model::RuntimeState::default())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__diary_core__model__runtime_state_priority_floor_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "runtime_state_priority_floor",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <diary_core::model::RuntimeState>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok =
+                        Ok::<_, ()>(diary_core::model::RuntimeState::priority_floor(api_that))?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__diary_core__model__search_filters_default_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -6539,6 +6812,7 @@ const _: fn() = || {
         let _: String = ExportRequest.to_day_key;
         let _: String = ExportRequest.format;
         let _: bool = ExportRequest.include_assets;
+        let _: Vec<String> = ExportRequest.asset_kinds;
     }
     {
         let ExportTicket = None::<diary_core::model::ExportTicket>.unwrap();
@@ -7041,6 +7315,13 @@ const _: fn() = || {
         let _: Vec<String> = RestoreReport.warnings;
     }
     {
+        let RuntimeState = None::<diary_core::model::RuntimeState>.unwrap();
+        let _: bool = RuntimeState.foreground;
+        let _: bool = RuntimeState.recording_active;
+        let _: diary_core::model::PressureLevel = RuntimeState.memory_pressure;
+        let _: diary_core::model::PressureLevel = RuntimeState.battery_pressure;
+    }
+    {
         let SearchFilters = None::<diary_core::model::SearchFilters>.unwrap();
         let _: Option<String> = SearchFilters.from_day_key;
         let _: Option<String> = SearchFilters.to_day_key;
@@ -7114,6 +7395,9 @@ const _: fn() = || {
         let _: bool = SourceLocation.available;
         let _: Option<String> = SourceLocation.asset_id;
         let _: Option<String> = SourceLocation.reason;
+        let _: Option<diary_core::model::SourceKind> = SourceLocation.source_kind;
+        let _: Option<String> = SourceLocation.original_name;
+        let _: Option<String> = SourceLocation.mime_type;
     }
     {
         let SourceLocator = None::<diary_core::model::SourceLocator>.unwrap();
@@ -7682,11 +7966,13 @@ impl SseDecode for diary_core::model::ExportRequest {
         let mut var_toDayKey = <String>::sse_decode(deserializer);
         let mut var_format = <String>::sse_decode(deserializer);
         let mut var_includeAssets = <bool>::sse_decode(deserializer);
+        let mut var_assetKinds = <Vec<String>>::sse_decode(deserializer);
         return diary_core::model::ExportRequest {
             from_day_key: var_fromDayKey,
             to_day_key: var_toDayKey,
             format: var_format,
             include_assets: var_includeAssets,
+            asset_kinds: var_assetKinds,
         };
     }
 }
@@ -8872,6 +9158,19 @@ impl SseDecode for Option<diary_core::model::PluginEntryKind> {
     }
 }
 
+impl SseDecode for Option<diary_core::model::PluginRunResult> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<diary_core::model::PluginRunResult>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<diary_core::model::ProcessingStatus> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -8940,6 +9239,17 @@ impl SseDecode for Option<diary_core::model::SearchPhase> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<diary_core::model::SearchPhase>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<diary_core::model::SourceKind> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<diary_core::model::SourceKind>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -9503,6 +9813,19 @@ impl SseDecode for diary_core::model::PluginTemplate {
     }
 }
 
+impl SseDecode for diary_core::model::PressureLevel {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => diary_core::model::PressureLevel::Normal,
+            1 => diary_core::model::PressureLevel::Moderate,
+            2 => diary_core::model::PressureLevel::Critical,
+            _ => unreachable!("Invalid variant for PressureLevel: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for diary_core::model::ProcessingStatus {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -9877,6 +10200,22 @@ impl SseDecode for diary_core::model::RestoreReport {
     }
 }
 
+impl SseDecode for diary_core::model::RuntimeState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_foreground = <bool>::sse_decode(deserializer);
+        let mut var_recordingActive = <bool>::sse_decode(deserializer);
+        let mut var_memoryPressure = <diary_core::model::PressureLevel>::sse_decode(deserializer);
+        let mut var_batteryPressure = <diary_core::model::PressureLevel>::sse_decode(deserializer);
+        return diary_core::model::RuntimeState {
+            foreground: var_foreground,
+            recording_active: var_recordingActive,
+            memory_pressure: var_memoryPressure,
+            battery_pressure: var_batteryPressure,
+        };
+    }
+}
+
 impl SseDecode for diary_core::model::SearchFilters {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -10077,12 +10416,18 @@ impl SseDecode for diary_core::model::SourceLocation {
         let mut var_available = <bool>::sse_decode(deserializer);
         let mut var_assetId = <Option<String>>::sse_decode(deserializer);
         let mut var_reason = <Option<String>>::sse_decode(deserializer);
+        let mut var_sourceKind = <Option<diary_core::model::SourceKind>>::sse_decode(deserializer);
+        let mut var_originalName = <Option<String>>::sse_decode(deserializer);
+        let mut var_mimeType = <Option<String>>::sse_decode(deserializer);
         return diary_core::model::SourceLocation {
             source_ref: var_sourceRef,
             locator: var_locator,
             available: var_available,
             asset_id: var_assetId,
             reason: var_reason,
+            source_kind: var_sourceKind,
+            original_name: var_originalName,
+            mime_type: var_mimeType,
         };
     }
 }
@@ -10234,393 +10579,416 @@ fn pde_ffi_dispatcher_primary_impl(
         ),
         9 => wire__crate__api__BridgeSession_create_draft_impl(port, ptr, rust_vec_len, data_len),
         10 => wire__crate__api__BridgeSession_create_export_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__BridgeSession_events_since_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__BridgeSession_events_since_page_impl(
+        11 => wire__crate__api__BridgeSession_discard_recording_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        13 => {
+        12 => wire__crate__api__BridgeSession_events_since_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__BridgeSession_events_since_page_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        14 => {
             wire__crate__api__BridgeSession_extract_source_impl(port, ptr, rust_vec_len, data_len)
         }
-        14 => wire__crate__api__BridgeSession_extracted_content_impl(
+        15 => wire__crate__api__BridgeSession_extracted_content_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        15 => wire__crate__api__BridgeSession_finalize_recording_impl(
+        16 => wire__crate__api__BridgeSession_finalize_recording_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        16 => wire__crate__api__BridgeSession_finish_import_impl(port, ptr, rust_vec_len, data_len),
-        17 => {
+        17 => wire__crate__api__BridgeSession_finish_import_impl(port, ptr, rust_vec_len, data_len),
+        18 => {
             wire__crate__api__BridgeSession_generate_diary_impl(port, ptr, rust_vec_len, data_len)
         }
-        18 => wire__crate__api__BridgeSession_get_capture_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__BridgeSession_get_diary_day_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__BridgeSession_get_diary_version_impl(
+        19 => wire__crate__api__BridgeSession_get_capture_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__BridgeSession_get_diary_day_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__BridgeSession_get_diary_version_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        21 => wire__crate__api__BridgeSession_get_job_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__BridgeSession_get_response_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__BridgeSession_get_settings_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__BridgeSession_get_style_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__BridgeSession_import_status_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__BridgeSession_index_status_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__BridgeSession_info_impl(port, ptr, rust_vec_len, data_len),
-        28 => {
+        22 => wire__crate__api__BridgeSession_get_job_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__BridgeSession_get_response_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__BridgeSession_get_settings_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__BridgeSession_get_style_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__BridgeSession_import_status_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__BridgeSession_index_status_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__BridgeSession_info_impl(port, ptr, rust_vec_len, data_len),
+        29 => {
             wire__crate__api__BridgeSession_inspect_backup_impl(port, ptr, rust_vec_len, data_len)
         }
-        29 => wire__crate__api__BridgeSession_inspect_plugin_package_impl(
+        30 => wire__crate__api__BridgeSession_inspect_plugin_package_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        30 => {
+        31 => {
             wire__crate__api__BridgeSession_install_plugin_impl(port, ptr, rust_vec_len, data_len)
         }
-        31 => wire__crate__api__BridgeSession_job_status_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__BridgeSession_list_captures_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__BridgeSession_list_days_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__BridgeSession_list_diary_versions_impl(
+        32 => wire__crate__api__BridgeSession_invoke_plugin_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__BridgeSession_job_status_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__BridgeSession_list_captures_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__BridgeSession_list_days_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__BridgeSession_list_diary_versions_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        35 => wire__crate__api__BridgeSession_list_jobs_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__BridgeSession_list_plugins_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__BridgeSession_list_provider_models_impl(
+        37 => wire__crate__api__BridgeSession_list_jobs_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__BridgeSession_list_plugins_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__BridgeSession_list_provider_models_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        38 => {
+        40 => {
             wire__crate__api__BridgeSession_list_providers_impl(port, ptr, rust_vec_len, data_len)
         }
-        39 => wire__crate__api__BridgeSession_list_styles_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__BridgeSession_locate_source_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__BridgeSession_merge_diary_versions_impl(
+        41 => wire__crate__api__BridgeSession_list_styles_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__BridgeSession_locate_source_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__BridgeSession_merge_diary_versions_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        42 => wire__crate__api__BridgeSession_move_day_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__BridgeSession_next_wakeup_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__BridgeSession_open_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__BridgeSession_open_asset_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__BridgeSession_organize_settings_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        47 => {
-            wire__crate__api__BridgeSession_organize_status_impl(port, ptr, rust_vec_len, data_len)
-        }
-        48 => wire__crate__api__BridgeSession_organize_templates_impl(
+        44 => wire__crate__api__BridgeSession_move_day_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__BridgeSession_next_wakeup_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__BridgeSession_open_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__BridgeSession_open_asset_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__BridgeSession_organize_settings_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
         49 => {
+            wire__crate__api__BridgeSession_organize_status_impl(port, ptr, rust_vec_len, data_len)
+        }
+        50 => wire__crate__api__BridgeSession_organize_templates_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        51 => wire__crate__api__BridgeSession_plugin_run_impl(port, ptr, rust_vec_len, data_len),
+        52 => {
             wire__crate__api__BridgeSession_plugin_templates_impl(port, ptr, rust_vec_len, data_len)
         }
-        50 => {
+        53 => {
             wire__crate__api__BridgeSession_prepare_import_impl(port, ptr, rust_vec_len, data_len)
         }
-        51 => wire__crate__api__BridgeSession_prepare_recording_impl(
+        54 => wire__crate__api__BridgeSession_prepare_recording_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        52 => wire__crate__api__BridgeSession_preview_purge_impl(port, ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__BridgeSession_previous_source_revision_impl(
+        55 => wire__crate__api__BridgeSession_preview_purge_impl(port, ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__BridgeSession_previous_source_revision_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        54 => wire__crate__api__BridgeSession_purge_capture_impl(port, ptr, rust_vec_len, data_len),
-        55 => {
+        57 => wire__crate__api__BridgeSession_purge_capture_impl(port, ptr, rust_vec_len, data_len),
+        58 => {
             wire__crate__api__BridgeSession_rebuild_indexes_impl(port, ptr, rust_vec_len, data_len)
         }
-        56 => wire__crate__api__BridgeSession_rebuild_semantic_index_impl(
+        59 => wire__crate__api__BridgeSession_rebuild_semantic_index_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        57 => wire__crate__api__BridgeSession_recover_recording_impl(
+        60 => wire__crate__api__BridgeSession_recover_recording_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        58 => {
+        61 => {
             wire__crate__api__BridgeSession_register_segment_impl(port, ptr, rust_vec_len, data_len)
         }
-        59 => wire__crate__api__BridgeSession_release_asset_impl(port, ptr, rust_vec_len, data_len),
-        60 => {
+        62 => wire__crate__api__BridgeSession_release_asset_impl(port, ptr, rust_vec_len, data_len),
+        63 => {
             wire__crate__api__BridgeSession_remove_provider_impl(port, ptr, rust_vec_len, data_len)
         }
-        61 => {
+        64 => {
             wire__crate__api__BridgeSession_request_response_impl(port, ptr, rust_vec_len, data_len)
         }
-        62 => {
+        65 => {
             wire__crate__api__BridgeSession_restore_backup_impl(port, ptr, rust_vec_len, data_len)
         }
-        63 => wire__crate__api__BridgeSession_restore_backup_job_impl(
+        66 => wire__crate__api__BridgeSession_restore_backup_job_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        64 => {
+        67 => {
             wire__crate__api__BridgeSession_restore_capture_impl(port, ptr, rust_vec_len, data_len)
         }
-        65 => wire__crate__api__BridgeSession_retry_job_impl(port, ptr, rust_vec_len, data_len),
-        66 => wire__crate__api__BridgeSession_revise_text_impl(port, ptr, rust_vec_len, data_len),
-        67 => wire__crate__api__BridgeSession_run_due_jobs_impl(port, ptr, rust_vec_len, data_len),
-        68 => wire__crate__api__BridgeSession_run_plugin_impl(port, ptr, rust_vec_len, data_len),
-        69 => {
+        68 => wire__crate__api__BridgeSession_retry_job_impl(port, ptr, rust_vec_len, data_len),
+        69 => wire__crate__api__BridgeSession_revise_text_impl(port, ptr, rust_vec_len, data_len),
+        70 => wire__crate__api__BridgeSession_run_due_jobs_impl(port, ptr, rust_vec_len, data_len),
+        71 => wire__crate__api__BridgeSession_run_plugin_impl(port, ptr, rust_vec_len, data_len),
+        72 => {
             wire__crate__api__BridgeSession_save_diary_edit_impl(port, ptr, rust_vec_len, data_len)
         }
-        70 => wire__crate__api__BridgeSession_save_draft_impl(port, ptr, rust_vec_len, data_len),
-        71 => wire__crate__api__BridgeSession_save_provider_impl(port, ptr, rust_vec_len, data_len),
-        72 => wire__crate__api__BridgeSession_save_style_impl(port, ptr, rust_vec_len, data_len),
-        73 => {
+        73 => wire__crate__api__BridgeSession_save_draft_impl(port, ptr, rust_vec_len, data_len),
+        74 => wire__crate__api__BridgeSession_save_provider_impl(port, ptr, rust_vec_len, data_len),
+        75 => wire__crate__api__BridgeSession_save_style_impl(port, ptr, rust_vec_len, data_len),
+        76 => {
             wire__crate__api__BridgeSession_search_next_page_impl(port, ptr, rust_vec_len, data_len)
         }
-        74 => {
+        77 => {
             wire__crate__api__BridgeSession_search_snapshot_impl(port, ptr, rust_vec_len, data_len)
         }
-        75 => wire__crate__api__BridgeSession_select_generation_provider_impl(
+        78 => wire__crate__api__BridgeSession_select_generation_provider_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        76 => wire__crate__api__BridgeSession_set_diary_current_impl(
+        79 => wire__crate__api__BridgeSession_set_diary_current_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        77 => wire__crate__api__BridgeSession_set_plugin_enabled_impl(
+        80 => wire__crate__api__BridgeSession_set_plugin_enabled_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        78 => wire__crate__api__BridgeSession_start_search_impl(port, ptr, rust_vec_len, data_len),
-        79 => wire__crate__api__BridgeSession_test_provider_impl(port, ptr, rust_vec_len, data_len),
-        80 => wire__crate__api__BridgeSession_trash_capture_impl(port, ptr, rust_vec_len, data_len),
-        81 => {
+        81 => wire__crate__api__BridgeSession_set_runtime_state_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        82 => wire__crate__api__BridgeSession_start_search_impl(port, ptr, rust_vec_len, data_len),
+        83 => wire__crate__api__BridgeSession_test_provider_impl(port, ptr, rust_vec_len, data_len),
+        84 => wire__crate__api__BridgeSession_trash_capture_impl(port, ptr, rust_vec_len, data_len),
+        85 => {
             wire__crate__api__BridgeSession_uninstall_plugin_impl(port, ptr, rust_vec_len, data_len)
         }
-        82 => wire__crate__api__BridgeSession_update_organize_settings_impl(
+        86 => wire__crate__api__BridgeSession_update_organize_settings_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        83 => wire__crate__api__BridgeSession_update_recording_state_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        84 => {
-            wire__crate__api__BridgeSession_update_settings_impl(port, ptr, rust_vec_len, data_len)
-        }
-        85 => {
-            wire__crate__api__BridgeSession_upgrade_search_impl(port, ptr, rust_vec_len, data_len)
-        }
-        86 => wire__diary_core__model__asset_storage_state_from_wire_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        87 => wire__diary_core__model__asset_storage_state_wire_impl(
+        87 => wire__crate__api__BridgeSession_update_recording_state_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
         88 => {
+            wire__crate__api__BridgeSession_update_settings_impl(port, ptr, rust_vec_len, data_len)
+        }
+        89 => {
+            wire__crate__api__BridgeSession_upgrade_search_impl(port, ptr, rust_vec_len, data_len)
+        }
+        90 => wire__diary_core__model__asset_storage_state_from_wire_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        91 => wire__diary_core__model__asset_storage_state_wire_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        92 => {
             wire__diary_core__model__author_type_from_wire_impl(port, ptr, rust_vec_len, data_len)
         }
-        89 => wire__diary_core__model__author_type_wire_impl(port, ptr, rust_vec_len, data_len),
-        90 => {
+        93 => wire__diary_core__model__author_type_wire_impl(port, ptr, rust_vec_len, data_len),
+        94 => {
             wire__diary_core__model__capture_state_from_wire_impl(port, ptr, rust_vec_len, data_len)
         }
-        91 => wire__diary_core__model__capture_state_wire_impl(port, ptr, rust_vec_len, data_len),
-        92 => wire__diary_core__model__coverage_from_wire_impl(port, ptr, rust_vec_len, data_len),
-        93 => wire__diary_core__model__coverage_wire_impl(port, ptr, rust_vec_len, data_len),
-        94 => wire__diary_core__model__diary_generation_reason_from_wire_impl(
+        95 => wire__diary_core__model__capture_state_wire_impl(port, ptr, rust_vec_len, data_len),
+        96 => wire__diary_core__model__coverage_from_wire_impl(port, ptr, rust_vec_len, data_len),
+        97 => wire__diary_core__model__coverage_wire_impl(port, ptr, rust_vec_len, data_len),
+        98 => wire__diary_core__model__diary_generation_reason_from_wire_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        95 => wire__diary_core__model__diary_generation_reason_is_organize_impl(
+        99 => wire__diary_core__model__diary_generation_reason_is_organize_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        96 => wire__diary_core__model__diary_generation_reason_wire_impl(
+        100 => wire__diary_core__model__diary_generation_reason_wire_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        97 => wire__diary_core__model__diary_version_origin_from_wire_impl(
+        101 => wire__diary_core__model__diary_version_origin_from_wire_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        98 => wire__diary_core__model__diary_version_origin_is_user_authored_impl(
+        102 => wire__diary_core__model__diary_version_origin_is_user_authored_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        99 => wire__diary_core__model__diary_version_origin_wire_impl(
+        103 => wire__diary_core__model__diary_version_origin_wire_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        100 => {
+        104 => {
             wire__diary_core__model__event_type_from_wire_impl(port, ptr, rust_vec_len, data_len)
         }
-        101 => wire__diary_core__model__event_type_wire_impl(port, ptr, rust_vec_len, data_len),
-        102 => {
+        105 => wire__diary_core__model__event_type_wire_impl(port, ptr, rust_vec_len, data_len),
+        106 => {
             wire__diary_core__model__import_origin_from_wire_impl(port, ptr, rust_vec_len, data_len)
         }
-        103 => wire__diary_core__model__import_origin_wire_impl(port, ptr, rust_vec_len, data_len),
-        104 => {
+        107 => wire__diary_core__model__import_origin_wire_impl(port, ptr, rust_vec_len, data_len),
+        108 => {
             wire__diary_core__model__import_state_from_wire_impl(port, ptr, rust_vec_len, data_len)
         }
-        105 => wire__diary_core__model__import_state_is_in_flight_impl(
+        109 => wire__diary_core__model__import_state_is_in_flight_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        106 => wire__diary_core__model__import_state_wire_impl(port, ptr, rust_vec_len, data_len),
-        107 => wire__diary_core__model__job_priority_value_impl(port, ptr, rust_vec_len, data_len),
-        108 => wire__diary_core__model__job_state_from_wire_impl(port, ptr, rust_vec_len, data_len),
-        109 => {
+        110 => wire__diary_core__model__import_state_wire_impl(port, ptr, rust_vec_len, data_len),
+        111 => wire__diary_core__model__job_priority_value_impl(port, ptr, rust_vec_len, data_len),
+        112 => wire__diary_core__model__job_state_from_wire_impl(port, ptr, rust_vec_len, data_len),
+        113 => {
             wire__diary_core__model__job_state_is_terminal_impl(port, ptr, rust_vec_len, data_len)
         }
-        110 => wire__diary_core__model__job_state_wire_impl(port, ptr, rust_vec_len, data_len),
-        111 => {
+        114 => wire__diary_core__model__job_state_wire_impl(port, ptr, rust_vec_len, data_len),
+        115 => {
             wire__diary_core__model__locator_type_from_wire_impl(port, ptr, rust_vec_len, data_len)
         }
-        112 => wire__diary_core__model__locator_type_wire_impl(port, ptr, rust_vec_len, data_len),
-        113 => {
+        116 => wire__diary_core__model__locator_type_wire_impl(port, ptr, rust_vec_len, data_len),
+        117 => {
             wire__diary_core__model__matched_by_from_wire_impl(port, ptr, rust_vec_len, data_len)
         }
-        114 => wire__diary_core__model__matched_by_wire_impl(port, ptr, rust_vec_len, data_len),
-        115 => {
+        118 => wire__diary_core__model__matched_by_wire_impl(port, ptr, rust_vec_len, data_len),
+        119 => {
             wire__diary_core__model__material_counts_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        116 => wire__diary_core__model__plugin_entry_kind_from_wire_impl(
+        120 => wire__diary_core__model__plugin_entry_kind_from_wire_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        117 => {
+        121 => {
             wire__diary_core__model__plugin_entry_kind_wire_impl(port, ptr, rust_vec_len, data_len)
         }
-        118 => wire__diary_core__model__processing_status_from_wire_impl(
+        122 => wire__diary_core__model__processing_status_from_wire_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        119 => {
+        123 => {
             wire__diary_core__model__processing_status_wire_impl(port, ptr, rust_vec_len, data_len)
         }
-        120 => wire__diary_core__model__processing_summary_default_impl(
+        124 => wire__diary_core__model__processing_summary_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        121 => wire__diary_core__model__provider_capability_from_wire_impl(
+        125 => wire__diary_core__model__provider_capability_from_wire_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        122 => wire__diary_core__model__provider_capability_wire_impl(
+        126 => wire__diary_core__model__provider_capability_wire_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        123 => wire__diary_core__model__provider_test_status_from_wire_impl(
+        127 => wire__diary_core__model__provider_test_status_from_wire_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        124 => wire__diary_core__model__provider_test_status_wire_impl(
+        128 => wire__diary_core__model__provider_test_status_wire_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        125 => wire__diary_core__model__recording_state_from_wire_impl(
+        129 => wire__diary_core__model__recording_state_from_wire_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        126 => {
+        130 => {
             wire__diary_core__model__recording_state_is_open_impl(port, ptr, rust_vec_len, data_len)
         }
-        127 => {
+        131 => {
             wire__diary_core__model__recording_state_wire_impl(port, ptr, rust_vec_len, data_len)
         }
-        128 => {
+        132 => {
+            wire__diary_core__model__runtime_state_default_impl(port, ptr, rust_vec_len, data_len)
+        }
+        133 => wire__diary_core__model__runtime_state_priority_floor_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        134 => {
             wire__diary_core__model__search_filters_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        129 => {
+        135 => {
             wire__diary_core__model__search_mode_from_wire_impl(port, ptr, rust_vec_len, data_len)
         }
-        130 => wire__diary_core__model__search_mode_wire_impl(port, ptr, rust_vec_len, data_len),
-        131 => {
+        136 => wire__diary_core__model__search_mode_wire_impl(port, ptr, rust_vec_len, data_len),
+        137 => {
             wire__diary_core__model__search_phase_from_wire_impl(port, ptr, rust_vec_len, data_len)
         }
-        132 => wire__diary_core__model__search_phase_wire_impl(port, ptr, rust_vec_len, data_len),
-        133 => {
+        138 => wire__diary_core__model__search_phase_wire_impl(port, ptr, rust_vec_len, data_len),
+        139 => {
             wire__diary_core__model__source_kind_from_wire_impl(port, ptr, rust_vec_len, data_len)
         }
-        134 => wire__diary_core__model__source_kind_wire_impl(port, ptr, rust_vec_len, data_len),
-        135 => {
+        140 => wire__diary_core__model__source_kind_wire_impl(port, ptr, rust_vec_len, data_len),
+        141 => {
             wire__diary_core__model__source_locator_document_impl(port, ptr, rust_vec_len, data_len)
         }
-        136 => wire__diary_core__model__source_locator_text_range_impl(
+        142 => wire__diary_core__model__source_locator_text_range_impl(
             port,
             ptr,
             rust_vec_len,
@@ -11228,6 +11596,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<diary_core::model::ExportReque
             self.0.to_day_key.into_into_dart().into_dart(),
             self.0.format.into_into_dart().into_dart(),
             self.0.include_assets.into_into_dart().into_dart(),
+            self.0.asset_kinds.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -12344,6 +12713,28 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<diary_core::model::PluginTempl
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<diary_core::model::PressureLevel> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            diary_core::model::PressureLevel::Normal => 0.into_dart(),
+            diary_core::model::PressureLevel::Moderate => 1.into_dart(),
+            diary_core::model::PressureLevel::Critical => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<diary_core::model::PressureLevel>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<diary_core::model::PressureLevel>>
+    for diary_core::model::PressureLevel
+{
+    fn into_into_dart(self) -> FrbWrapper<diary_core::model::PressureLevel> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<diary_core::model::ProcessingStatus> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self.0 {
@@ -12817,6 +13208,29 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<diary_core::model::RestoreRepo
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<diary_core::model::RuntimeState> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.foreground.into_into_dart().into_dart(),
+            self.0.recording_active.into_into_dart().into_dart(),
+            self.0.memory_pressure.into_into_dart().into_dart(),
+            self.0.battery_pressure.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<diary_core::model::RuntimeState>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<diary_core::model::RuntimeState>>
+    for diary_core::model::RuntimeState
+{
+    fn into_into_dart(self) -> FrbWrapper<diary_core::model::RuntimeState> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<diary_core::model::SearchFilters> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -13078,6 +13492,9 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<diary_core::model::SourceLocat
             self.0.available.into_into_dart().into_dart(),
             self.0.asset_id.into_into_dart().into_dart(),
             self.0.reason.into_into_dart().into_dart(),
+            self.0.source_kind.into_into_dart().into_dart(),
+            self.0.original_name.into_into_dart().into_dart(),
+            self.0.mime_type.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -13604,6 +14021,7 @@ impl SseEncode for diary_core::model::ExportRequest {
         <String>::sse_encode(self.to_day_key, serializer);
         <String>::sse_encode(self.format, serializer);
         <bool>::sse_encode(self.include_assets, serializer);
+        <Vec<String>>::sse_encode(self.asset_kinds, serializer);
     }
 }
 
@@ -14528,6 +14946,16 @@ impl SseEncode for Option<diary_core::model::PluginEntryKind> {
     }
 }
 
+impl SseEncode for Option<diary_core::model::PluginRunResult> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <diary_core::model::PluginRunResult>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<diary_core::model::ProcessingStatus> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -14584,6 +15012,16 @@ impl SseEncode for Option<diary_core::model::SearchPhase> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <diary_core::model::SearchPhase>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<diary_core::model::SourceKind> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <diary_core::model::SourceKind>::sse_encode(value, serializer);
         }
     }
 }
@@ -14940,6 +15378,23 @@ impl SseEncode for diary_core::model::PluginTemplate {
     }
 }
 
+impl SseEncode for diary_core::model::PressureLevel {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                diary_core::model::PressureLevel::Normal => 0,
+                diary_core::model::PressureLevel::Moderate => 1,
+                diary_core::model::PressureLevel::Critical => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for diary_core::model::ProcessingStatus {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -15214,6 +15669,16 @@ impl SseEncode for diary_core::model::RestoreReport {
     }
 }
 
+impl SseEncode for diary_core::model::RuntimeState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.foreground, serializer);
+        <bool>::sse_encode(self.recording_active, serializer);
+        <diary_core::model::PressureLevel>::sse_encode(self.memory_pressure, serializer);
+        <diary_core::model::PressureLevel>::sse_encode(self.battery_pressure, serializer);
+    }
+}
+
 impl SseEncode for diary_core::model::SearchFilters {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -15366,6 +15831,9 @@ impl SseEncode for diary_core::model::SourceLocation {
         <bool>::sse_encode(self.available, serializer);
         <Option<String>>::sse_encode(self.asset_id, serializer);
         <Option<String>>::sse_encode(self.reason, serializer);
+        <Option<diary_core::model::SourceKind>>::sse_encode(self.source_kind, serializer);
+        <Option<String>>::sse_encode(self.original_name, serializer);
+        <Option<String>>::sse_encode(self.mime_type, serializer);
     }
 }
 

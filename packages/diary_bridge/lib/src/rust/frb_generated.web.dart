@@ -162,6 +162,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PluginInvocation dco_decode_box_autoadd_plugin_invocation(dynamic raw);
 
   @protected
+  PluginRunResult dco_decode_box_autoadd_plugin_run_result(dynamic raw);
+
+  @protected
   ProcessingStatus dco_decode_box_autoadd_processing_status(dynamic raw);
 
   @protected
@@ -177,6 +180,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RecordingState dco_decode_box_autoadd_recording_state(dynamic raw);
 
   @protected
+  RuntimeState dco_decode_box_autoadd_runtime_state(dynamic raw);
+
+  @protected
   SearchMode dco_decode_box_autoadd_search_mode(dynamic raw);
 
   @protected
@@ -190,6 +196,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Settings dco_decode_box_autoadd_settings(dynamic raw);
+
+  @protected
+  SourceKind dco_decode_box_autoadd_source_kind(dynamic raw);
 
   @protected
   SourceLocator dco_decode_box_autoadd_source_locator(dynamic raw);
@@ -503,6 +512,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PluginEntryKind? dco_decode_opt_box_autoadd_plugin_entry_kind(dynamic raw);
 
   @protected
+  PluginRunResult? dco_decode_opt_box_autoadd_plugin_run_result(dynamic raw);
+
+  @protected
   ProcessingStatus? dco_decode_opt_box_autoadd_processing_status(dynamic raw);
 
   @protected
@@ -523,6 +535,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SearchPhase? dco_decode_opt_box_autoadd_search_phase(dynamic raw);
+
+  @protected
+  SourceKind? dco_decode_opt_box_autoadd_source_kind(dynamic raw);
 
   @protected
   SourceLocator? dco_decode_opt_box_autoadd_source_locator(dynamic raw);
@@ -603,6 +618,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PluginTemplate dco_decode_plugin_template(dynamic raw);
 
   @protected
+  PressureLevel dco_decode_pressure_level(dynamic raw);
+
+  @protected
   ProcessingStatus dco_decode_processing_status(dynamic raw);
 
   @protected
@@ -662,6 +680,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RestoreReport dco_decode_restore_report(dynamic raw);
+
+  @protected
+  RuntimeState dco_decode_runtime_state(dynamic raw);
 
   @protected
   SearchFilters dco_decode_search_filters(dynamic raw);
@@ -887,6 +908,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  PluginRunResult sse_decode_box_autoadd_plugin_run_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ProcessingStatus sse_decode_box_autoadd_processing_status(
     SseDeserializer deserializer,
   );
@@ -910,6 +936,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RuntimeState sse_decode_box_autoadd_runtime_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   SearchMode sse_decode_box_autoadd_search_mode(SseDeserializer deserializer);
 
   @protected
@@ -927,6 +958,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Settings sse_decode_box_autoadd_settings(SseDeserializer deserializer);
+
+  @protected
+  SourceKind sse_decode_box_autoadd_source_kind(SseDeserializer deserializer);
 
   @protected
   SourceLocator sse_decode_box_autoadd_source_locator(
@@ -1312,6 +1346,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  PluginRunResult? sse_decode_opt_box_autoadd_plugin_run_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ProcessingStatus? sse_decode_opt_box_autoadd_processing_status(
     SseDeserializer deserializer,
   );
@@ -1338,6 +1377,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SearchPhase? sse_decode_opt_box_autoadd_search_phase(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SourceKind? sse_decode_opt_box_autoadd_source_kind(
     SseDeserializer deserializer,
   );
 
@@ -1438,6 +1482,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PluginTemplate sse_decode_plugin_template(SseDeserializer deserializer);
 
   @protected
+  PressureLevel sse_decode_pressure_level(SseDeserializer deserializer);
+
+  @protected
   ProcessingStatus sse_decode_processing_status(SseDeserializer deserializer);
 
   @protected
@@ -1511,6 +1558,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RestoreReport sse_decode_restore_report(SseDeserializer deserializer);
+
+  @protected
+  RuntimeState sse_decode_runtime_state(SseDeserializer deserializer);
 
   @protected
   SearchFilters sse_decode_search_filters(SseDeserializer deserializer);
@@ -1786,6 +1836,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_plugin_run_result(
+    PluginRunResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_processing_status(
     ProcessingStatus self,
     SseSerializer serializer,
@@ -1809,6 +1865,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_recording_state(
     RecordingState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_runtime_state(
+    RuntimeState self,
     SseSerializer serializer,
   );
 
@@ -1838,6 +1900,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_settings(Settings self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_source_kind(
+    SourceKind self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_source_locator(
@@ -2326,6 +2394,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_plugin_run_result(
+    PluginRunResult? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_processing_status(
     ProcessingStatus? self,
     SseSerializer serializer,
@@ -2358,6 +2432,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_search_phase(
     SearchPhase? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_source_kind(
+    SourceKind? self,
     SseSerializer serializer,
   );
 
@@ -2509,6 +2589,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_pressure_level(PressureLevel self, SseSerializer serializer);
+
+  @protected
   void sse_encode_processing_status(
     ProcessingStatus self,
     SseSerializer serializer,
@@ -2615,6 +2698,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_restore_report(RestoreReport self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_runtime_state(RuntimeState self, SseSerializer serializer);
 
   @protected
   void sse_encode_search_filters(SearchFilters self, SseSerializer serializer);
